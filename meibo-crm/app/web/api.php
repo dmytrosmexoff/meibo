@@ -4,6 +4,22 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 const EDIT_WINDOW = 300; // a worker may correct his own value for 5 minutes after it was saved
 
+// what meibo allows for this person: a medicine or a meal that is not switched on in meibo cannot be recorded
+function allowed_by_meibo($field, $allow) {
+    if (!is_array($allow)) return true;
+    $meds = ['朝','昼','夕','翌朝','貼り薬','寝る前'];
+    if (preg_match('/^med\.(.+)$/u', $field, $m)) return in_array($m[1], isset($allow['meds']) ? $allow['meds'] : [], true);
+    if ($field === 'rinyaku' || $field === 'rinyaku.x') return !empty($allow['rinyaku']) || !isset($allow['rinyaku']);
+    if (preg_match('/^meal\.(朝|昼|夕)\./u', $field, $m)) return !empty($allow['meals'][$m[1]]);
+    return true;
+}
+// temperature: 366 becomes 36,6 (the last digit goes after a comma)
+function fmt_temp($v) {
+    $d = preg_replace('/[^0-9]/', '', (string)$v);
+    if ($d === '') return '';
+    $d = substr($d, 0, 3);
+    return strlen($d) >= 3 ? substr($d, 0, 2) . ',' . substr($d, 2) : $d;
+}
 function out($a, $code = 200) { http_response_code($code); echo json_encode($a, JSON_UNESCAPED_UNICODE); exit; }
 function is_https() { return !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'; }
 function current_user($db) {
@@ -38,9 +54,9 @@ function sync_from_meibo($db, $today) {
     if (!is_array($j) || empty($j['ok']) || !isset($j['people']) || !is_array($j['people'])) return 'error';
     $db->beginTransaction();
     $db->prepare('DELETE FROM day_people WHERE day = ?')->execute([$today]);
-    $ins = $db->prepare('INSERT INTO day_people (day, person_key, name, kind) VALUES (?, ?, ?, ?)');
+    $ins = $db->prepare('INSERT INTO day_people (day, person_key, name, kind, allow) VALUES (?, ?, ?, ?, ?)');
     foreach ($j['people'] as $p) {
-        $ins->execute([$today, (string)$p['person_key'], mb_substr((string)$p['name'], 0, 255), $p['kind'] === 'visit' ? 'visit' : 'regular']);
+        $ins->execute([$today, (string)$p['person_key'], mb_substr((string)$p['name'], 0, 255), $p['kind'] === 'visit' ? 'visit' : 'regular', json_encode(isset($p['allow']) ? $p['allow'] : new stdClass(), JSON_UNESCAPED_UNICODE)]);
     }
     $db->commit();
     return 'ok';
@@ -111,9 +127,10 @@ if ($a === 'me') out(['ok'=>true, 'user'=>['username'=>$me['username'],'role'=>$
 // today's people: only those who came (通い / 泊まり) and home visits (訪問); a worker sees nothing else
 if ($a === 'people') {
     $source = sync_from_meibo($db, $today);
-    $st = $db->prepare('SELECT person_key, name, kind FROM day_people WHERE day = ? ORDER BY kind, name');
+    $st = $db->prepare('SELECT person_key, name, kind, allow FROM day_people WHERE day = ? ORDER BY kind, name');
     $st->execute([$today]);
     $rows = $st->fetchAll();
+    foreach ($rows as &$rw) { $rw['allow'] = json_decode((string)$rw['allow'], true) ?: new stdClass(); } unset($rw);
     // a worker who is not on today's list may only look, so the list is still shown but read-only for him
     $onList = false;
     foreach ($rows as $r) if ($r['name'] === $me['staff_name']) $onList = true;
@@ -129,8 +146,10 @@ if ($a === 'entries') {
 if ($a === 'save') {
     $person = (string)($in['person'] ?? ''); $field = (string)($in['field'] ?? ''); $value = (string)($in['value'] ?? '');
     if (!allowed_field($field)) out(['ok'=>false,'error'=>'field'], 400);
-    $st = $db->prepare('SELECT name, kind FROM day_people WHERE day = ? AND person_key = ?'); $st->execute([$today, $person]);
+    if ($field === 'kt') { $value = fmt_temp($value); }
+    $st = $db->prepare('SELECT name, kind, allow FROM day_people WHERE day = ? AND person_key = ?'); $st->execute([$today, $person]);
     $p = $st->fetch();
+    if ($p !== false && !allowed_by_meibo($field, json_decode((string)$p['allow'], true))) out(['ok'=>false,'error'=>'not_allowed'], 403);
     if ($p === false) out(['ok'=>false,'error'=>'not_today'], 403);
     // worker: only the person who is linked to his account (staff_name) and only when the cell is empty or within the 5-minute window
     if (!$isAdmin) {

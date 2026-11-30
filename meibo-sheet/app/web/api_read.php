@@ -57,6 +57,11 @@ foreach ($db->query('SELECT id, data FROM people') as $r) {
     $s = pick_version($p, $day);
     if ($s === null || !isset($s['name'])) continue;
     $mode = isset($modes[$id]) ? (string)$modes[$id] : (((isset($s['kind']) ? $s['kind'] : '') === 'visit') ? 'visit' : (in_array($id, $over, true) ? 'night' : 'day'));
-    $out[] = ['person_key' => md5($day . '|' . $s['name']), 'name' => (string)$s['name'], 'kind' => $mode === 'visit' ? 'visit' : 'regular', 'mode' => $mode];
+    $sm = (isset($s['meds']) && is_array($s['meds'])) ? $s['meds'] : [];
+    $sl = (isset($s['meals']) && is_array($s['meals'])) ? $s['meals'] : [];
+    $allow_meds = [];
+    foreach (['morning' => '朝', 'noon' => '昼', 'evening' => '夕', 'nextMorning' => '翌朝', 'patch' => '貼り薬', 'bedtime' => '寝る前'] as $k => $lab) { if (!empty($sm[$k])) $allow_meds[] = $lab; }
+    $allow = ['meds' => $allow_meds, 'rinyaku' => !empty($sm['abx']), 'meals' => ['朝' => !empty($sl['b']), '昼' => !empty($sl['l']), '夕' => !empty($sl['d'])]];
+    $out[] = ['person_key' => md5($day . '|' . $s['name']), 'name' => (string)$s['name'], 'kind' => $mode === 'visit' ? 'visit' : 'regular', 'mode' => $mode, 'allow' => $allow];
 }
 echo json_encode(['ok' => true, 'day' => $day, 'people' => $out], JSON_UNESCAPED_UNICODE);

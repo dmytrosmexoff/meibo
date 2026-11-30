@@ -73,6 +73,7 @@ const TR = {
     today:'本日', meAs:'あなた', notLinked:'名簿の名前に紐づいていません', onlyView:'閲覧のみ', noOne:'本日の利用者はいません',
     pickPerson:'利用者を選んでください', pickHint:'未記入の欄は一度だけ記入できます。修正は5分以内に、記入した本人が行えます。', viewOnly:'閲覧のみ',
     printSheet:'名簿を印刷', printHint:'名簿の様式で印刷', printOff:'名簿が利用できません', popup:'ポップアップを許可してください',
+    notAllowed:'meibo でこの方に許可されていません',
     lockMsg:'修正は記入から5分以内に、記入した本人のみ可能です', notYours:'この方はあなたの担当ではありません', notToday:'本日の利用者ではありません', notSaved:'保存できませんでした',
     logout:'ログアウト', home:'自宅', pending2:'',
     settingsBtn:'設定', settingsTitle:'meibo との接続（管理者）', url:'meibo のアドレス', token:'トークン（READ_TOKEN と同じ）', save:'保存', testConn:'接続テスト', saved:'保存しました', tokenKeep:'空欄のままなら変更しません',
@@ -88,6 +89,7 @@ const TR = {
     today:'Сегодня', meAs:'Вы', notLinked:'не привязаны к имени в списке работников', onlyView:'только просмотр', noOne:'Сегодня никого нет',
     pickPerson:'Выберите человека', pickHint:'Пустое поле записывается один раз. Исправить может записавший, в течение 5 минут.', viewOnly:'только просмотр',
     printSheet:'Печать листа', printHint:'полный лист в дизайне meibo', printOff:'Лист недоступен', popup:'Разрешите всплывающие окна',
+    notAllowed:'Не разрешено в meibo для этого человека',
     lockMsg:'Исправлять можно только 5 минут после записи и только записавшему. Обратитесь к модератору.', notYours:'Это не ваш работник.', notToday:'Этого человека нет в списке сегодня', notSaved:'Не сохранено',
     logout:'Выйти', home:'дом',
     settingsBtn:'Настройки', settingsTitle:'Связь с meibo (администратор)', url:'Адрес meibo', token:'Токен (такой же, как READ_TOKEN)', save:'Сохранить', testConn:'Тест соединения', saved:'Сохранено', tokenKeep:'пусто — не менять',
@@ -103,6 +105,7 @@ const L = (k) => TR[LANG].lab[k] || k;
 const MEALS=['朝','昼','夕'], MEDS=['朝','昼','夕','翌朝','貼り薬','寝る前'], ORAL=['朝','昼','夕'], SEIYO=['髭剃り','爪切り'], ACT=[1,2,3,4,5,6,7], BILL=['電気器具','洗濯'];
 let ME=null, PEOPLE=[], CUR=null, ENT={}, CAN=false, mode='login';
 const api=(a,body)=>fetch('api.php?a='+a,{method:body?'POST':'GET',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined}).then(async r=>({status:r.status,j:await r.json().catch(()=>({}))}));
+const fmtTemp=v=>{const d=String(v||'').replace(/[^0-9]/g,'').slice(0,3);return d.length>=3?d.slice(0,2)+','+d.slice(2):d;};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 function showAuth(){ document.getElementById('auth').style.display=''; document.getElementById('app').style.display='none';
@@ -147,6 +150,11 @@ function txt(f,ph,cls){ const dis=!CAN||locked(f); return `<input class="${cls||
 function drawForm(){
   const p=PEOPLE.find(x=>x.person_key===CUR); if(!p){ document.getElementById('formcard').innerHTML=`<div class="hint">${T('pickPerson')}</div>`; return; }
   const S=T('sec'), R=T('rows'), P=T('ph');
+  // only what is switched on for this person in meibo can be recorded
+  const AL=p.allow||{};
+  const MEDS_OK=MEDS.filter(k=>(AL.meds||[]).includes(k));
+  const MEALS_OK=MEALS.filter(k=>AL.meals&&AL.meals[k]);
+  const ktInput=()=>`<input class="s" data-f="kt" inputmode="decimal" value="${esc(val('kt'))}" placeholder="36,6" ${(!CAN||locked('kt'))?'disabled':''}>`;
   const mealRow=m=>`<span style="display:inline-flex;gap:4px;align-items:center"><b>${m}</b>${txt('meal.'+m+'.a','',"s")}/${txt('meal.'+m+'.b','',"s")} ${chk('meal.'+m+'.x','X')}</span>`;
   document.getElementById('formcard').innerHTML=`<div class="hint" style="margin-bottom:8px">${esc(p.name)}${p.kind==='visit'?' · '+T('home'):''} · ${CAN?T('pickHint'):T('viewOnly')}</div>
   <div class="grid">
@@ -157,13 +165,13 @@ function drawForm(){
     <div class="k">${R.lastBm}</div><div class="v">${txt('lastBm',P.lastBm)}</div>
     <div class="k">${R.bmDays}</div><div class="v">${txt('bmDays','','s')}</div>
     <div class="sec">${S.vitals}</div>
-    <div class="k">${R.vitals}</div><div class="v">${txt('bpU',P.up,'s')} / ${txt('bpL',P.low,'s')} P ${txt('pul','','s')} KT ${txt('kt','','s')}</div>
+    <div class="k">${R.vitals}</div><div class="v">${txt('bpU',P.up,'s')} / ${txt('bpL',P.low,'s')} P ${txt('pul','','s')} KT ${ktInput()}</div>
     <div class="sec">${S.meal}</div>
-    <div class="k">${R.meal}</div><div class="v">${MEALS.map(mealRow).join('')}</div>
+    <div class="k">${R.meal}</div><div class="v">${MEALS_OK.length?MEALS_OK.map(mealRow).join(''):'<span class="hint">не включено в meibo</span>'}</div>
     <div class="k">${R.oyatsu}</div><div class="v">${txt('oyatsu',P.oyatsu)}</div>
     <div class="sec">${S.meds}</div>
-    <div class="k">${R.meds}</div><div class="v">${MEDS.map(k=>chk('med.'+k,L(k))).join('')}</div>
-    <div class="k">${R.rinyaku}</div><div class="v">${txt('rinyaku',P.rinyaku)}</div>
+    <div class="k">${R.meds}</div><div class="v">${MEDS_OK.length?MEDS_OK.map(k=>chk('med.'+k,L(k))).join(''):'<span class="hint">не включено в meibo</span>'}</div>
+    <div class="k">${R.rinyaku}</div><div class="v">${AL.rinyaku?txt('rinyaku',P.rinyaku):'<span class="hint">не включено в meibo</span>'}</div>
     <div class="sec">${S.care}</div>
     <div class="k">${R.oral}</div><div class="v">${ORAL.map(k=>chk('oral.'+k,L(k))).join('')}</div>
     <div class="k">${R.seiyo}</div><div class="v">${SEIYO.map(k=>chk('seiyo.'+k,L(k))).join('')}</div>
@@ -176,7 +184,8 @@ function drawForm(){
   document.querySelectorAll('#formcard [data-f]').forEach(el=>{
     const save=async v=>{ const r=await api('save',{person:CUR,field:el.dataset.f,value:v});
       if(r.j.ok){ ENT[el.dataset.f]={value:v,set_by:ME.id,set_at:Math.floor(Date.now()/1000)}; drawForm(); }
-      else { const m={locked:'lockMsg',not_yours:'notYours',not_today:'notToday'}; alert(T(m[r.j.error]||'notSaved')); } };
+      else { const m={locked:'lockMsg',not_yours:'notYours',not_today:'notToday',not_allowed:'notAllowed'}; alert(T(m[r.j.error]||'notSaved')); } };
+    if(el.dataset.f==='kt') el.oninput=()=>{el.value=fmtTemp(el.value);};
     if(el.type==='checkbox') el.onchange=()=>save(el.checked?'1':'');
     else el.onchange=()=>save(el.value);
   });

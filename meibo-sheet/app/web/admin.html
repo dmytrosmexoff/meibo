@@ -94,6 +94,7 @@ button.p{background:#2f6fed;color:#fff;border-color:#2f6fed}.row{display:flex;ga
 .sch-m.night{background:#e3e8ff;color:#2c3c9a}
 .sch-m.visit{background:#fff1d6;color:#8a5a00}
 .sch-m.none{color:#b3bcc6}
+.sch-m.hosp{background:#fde2e2;color:#9b1c1c}
 </style></head><body class="adm">
 <div id="app"><aside id="ui"></aside><main id="pv"><div id="wrap"><div id="sheet"></div></div></main></div>
 <div id="qprint"></div>
@@ -116,7 +117,7 @@ const sp=e=>{e=String(e||'');const i=e.indexOf('\t');return i<0?['',e]:[e.slice(
 const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const save=()=>schedule();
 const log=(type,id,f,o,n)=>{DB.log.push({ts:new Date().toISOString(),type,id,f,o,n,date});if(DB.log.length>3000)DB.log.shift()};
-const blank=()=>{const wd=(pd(date).getDay()+6)%7,present=[],overnight=[],modes={};DB.people.forEach(p=>{const mm=p.sched&&p.sched[wd];if(!mm||p.del||!vis(p,date))return;present.push(p.id);modes[p.id]=mm;if(mm==='night')overnight.push(p.id);});return {present,overnight,modes,staff:{dawn:[],day:[],night:[]},other:''};};
+const blank=()=>{const wd=(pd(date).getDay()+6)%7,present=[],overnight=[],modes={};DB.people.forEach(p=>{const mm=p.sched&&p.sched[wd];if(!mm||mm==='hosp'||p.del||!vis(p,date))return;present.push(p.id);modes[p.id]=mm;if(mm==='night')overnight.push(p.id);});return {present,overnight,modes,staff:{dawn:[],day:[],night:[]},other:''};};
 const day=()=>DB.days[date]||blank();
 const ensure=()=>{let d=DB.days[date];if(!d){d=DB.days[date]={...blank(),staff:{dawn:prevNight(date),day:[],night:[]},seq:0}}return d};
 const setDay=(path,val,quiet)=>{const d=ensure(),[a,b]=path.split('.'),o=b?d[a][b]:d[a];if(b)d[a][b]=val;else d[a]=val;if(path==='staff.dawn')d.dawnManual=true;if(path==='staff.night'){const x=pd(date);x.setDate(x.getDate()+1);const nd=DB.days[dkey(x)];if(nd&&!nd.dawnManual)nd.staff.dawn=val.filter(Boolean)}if(!quiet&&JSON.stringify(o)!==JSON.stringify(val))log('day',date,path,o,val)};
@@ -140,7 +141,7 @@ const pred=()=>{const wd=pd(date).getDay(),past=Object.keys(DB.days).filter(k=>k
  DB.people.forEach(p=>{if(!vis(p))return;const ks=past.filter(k=>vis(p,k)),pr=ks.filter(k=>DB.days[k].present.includes(p.id));
   if(ks.length&&pr.length/ks.length>=.5){const c={day:0,night:0,visit:0};pr.forEach(k=>c[modeOf(p,DB.days[k],k)]++);const mode=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];m[p.id]={n:pr.length,t:ks.length,mode}}});return m};
 const dkey=x=>x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate());
-function applySched(){const wd=(pd(date).getDay()+6)%7;DB.people.forEach(p=>{if(p.del)return;const mm=p.sched&&p.sched[wd];if(mm&&vis(p))setMode(p,mm,true);else if(day().present.includes(p.id))setMode(p,null,true);});upd(1);}
+function applySched(){const wd=(pd(date).getDay()+6)%7;DB.people.forEach(p=>{if(p.del)return;const mm=p.sched&&p.sched[wd];if(mm&&mm!=='hosp'&&vis(p))setMode(p,mm,true);else if(day().present.includes(p.id))setMode(p,null,true);});upd(1);}
 function fill(){const m=pred();Object.keys(m).forEach(k=>{const p=DB.people.find(x=>String(x.id)===k);if(p&&!day().present.includes(p.id))setMode(p,m[k].mode,true)});upd(1)}
 let sm=null,armDel=null,hidOpen=false,printed=false,msg='';
 const jd=()=>{const[y,m,d]=date.split('-').map(Number);return y+'年'+m+'月'+d+'日'};
@@ -302,11 +303,11 @@ function dbTab(){const d=ADM.db;if(!d)return '<div class="mut">Загрузка�
  if(ADM.link)h+=`<p><a href="${esc(ADM.link)}" target="_blank" rel="noopener noreferrer">Открыть страницу просмотра таблиц (только чтение, свой пароль)</a></p>`;
  return h}
 let admMsg='';
-const SCH_DAYS=['月','火','水','木','金','土','日'],SCH_SYM={day:'○',night:'泊',visit:'△'},SCH_NEXT={null:'day',day:'night',night:'visit',visit:null};
+const SCH_DAYS=['月','火','水','木','金','土','日'],SCH_SYM={day:'○',night:'泊',visit:'△',hosp:'入院'},SCH_NEXT={null:'day',day:'night',night:'visit',visit:'hosp',hosp:null};
 let admSchMsg='';
 function admSched(){const L=DB.people.filter(p=>!p.del);
  let h=`<div class="sch-bar"><button class="sch-p" id="schSave">Сохранить график</button><button id="schAll">Заполнить Пн–Пт ○</button><button id="schClr">Очистить</button><span class="sch-hint">${esc(admSchMsg)}</span></div>`;
- h+=`<div class="sch-legend"><span>○ <b>Приход</b> — приходит днём (通い)</span><span>泊 <b>Ночёвка</b> — остаётся на ночь (泊まり)</span><span>△ <b>Дом</b> — посещение на дому (訪問)</span><span>— не приходит</span></div>`;
+ h+=`<div class="sch-legend"><span>○ <b>Приход</b> — приходит днём (通い)</span><span>泊 <b>Ночёвка</b> — остаётся на ночь (泊まり)</span><span>△ <b>Дом</b> — посещение на дому (訪問)</span><span>入院 <b>В стационаре</b> — не приходит</span><span>— не приходит</span></div>`;
  h+='<div class="sch-scroll"><table class="sch-tbl"><thead><tr><th class="sch-nm">Имя</th>'+SCH_DAYS.map(d=>`<th>${d}</th>`).join('')+'</tr></thead><tbody>'+L.map(p=>`<tr><td class="sch-nm">${esc(S(p).name)}</td>`+[0,1,2,3,4,5,6].map(i=>{const v=(p.sched&&p.sched[i])||null;return `<td class="sch-cell" data-sch="${p.id}:${i}"><span class="sch-m ${v||'none'}">${v?SCH_SYM[v]:'—'}</span></td>`;}).join('')+'</tr>').join('')+'</tbody></table></div>';
  return h}
 function admStaff(){const L=DB.staff;
