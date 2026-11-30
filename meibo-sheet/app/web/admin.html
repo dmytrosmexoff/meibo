@@ -75,6 +75,25 @@ button.p{background:#2f6fed;color:#fff;border-color:#2f6fed}.row{display:flex;ga
 .ft2 .ks{font-size:6pt}
 @media print{body{background:#fff}#app{display:block;height:auto}#ui{display:none}#pv{padding:0;overflow:visible}#wrap{width:auto!important;height:285mm!important;overflow:hidden!important;margin:0}#sheet{transform:none!important;zoom:var(--ps,1)!important}#pv{overflow:hidden!important}}
 @media print{#stx,#auth,#cmw,#admw,.cmb{display:none!important}#qprint{display:none}body.pq #app{display:none}body.pq #qprint{display:block}.qpage{height:285mm;overflow:hidden;break-after:page;page-break-after:always}.qpage:last-child{break-after:auto;page-break-after:auto}}
+.sch-bar{display:flex;gap:8px;align-items:center;margin:6px 0;flex-wrap:wrap}
+.sch-bar button{border:1px solid #d5dbe2;background:#fff;padding:6px 10px;border-radius:8px;cursor:pointer;font:inherit}
+.sch-bar button.sch-p{background:#00806a;color:#fff;border-color:#00806a}
+.sch-hint{font-size:12px;color:#6b7785}
+.sch-legend{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.sch-legend span{border:1px solid #d5dbe2;border-radius:6px;padding:3px 8px;background:#fff;font-size:13px}
+.sch-scroll{overflow-x:auto;background:#fff;border:1px solid #d5dbe2;border-radius:10px}
+.sch-tbl{border-collapse:collapse;width:100%;min-width:560px}
+.sch-tbl th,.sch-tbl td{border-bottom:1px solid #eef1f4;border-right:1px solid #eef1f4;padding:4px;text-align:center}
+.sch-tbl th{background:#eef2f6;font-weight:600;font-size:13px;position:sticky;top:0}
+.sch-nm{text-align:left!important;font-weight:600;min-width:140px;position:sticky;left:0;background:#fff;z-index:1;white-space:nowrap}
+.sch-tbl th.sch-nm{background:#eef2f6;z-index:2}
+.sch-cell{cursor:pointer;user-select:none;min-width:46px}
+.sch-cell:hover{background:#f5fbf9}
+.sch-m{display:inline-block;font-size:13px;padding:2px 7px;border-radius:999px;min-width:26px}
+.sch-m.day{background:#dcf5ec;color:#14604a}
+.sch-m.night{background:#e3e8ff;color:#2c3c9a}
+.sch-m.visit{background:#fff1d6;color:#8a5a00}
+.sch-m.none{color:#b3bcc6}
 </style></head><body class="adm">
 <div id="app"><aside id="ui"></aside><main id="pv"><div id="wrap"><div id="sheet"></div></div></main></div>
 <div id="qprint"></div>
@@ -121,6 +140,7 @@ const pred=()=>{const wd=pd(date).getDay(),past=Object.keys(DB.days).filter(k=>k
  DB.people.forEach(p=>{if(!vis(p))return;const ks=past.filter(k=>vis(p,k)),pr=ks.filter(k=>DB.days[k].present.includes(p.id));
   if(ks.length&&pr.length/ks.length>=.5){const c={day:0,night:0,visit:0};pr.forEach(k=>c[modeOf(p,DB.days[k],k)]++);const mode=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];m[p.id]={n:pr.length,t:ks.length,mode}}});return m};
 const dkey=x=>x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate());
+function applySched(){const wd=(pd(date).getDay()+6)%7;DB.people.forEach(p=>{if(p.del)return;const mm=p.sched&&p.sched[wd];if(mm&&vis(p))setMode(p,mm,true);else if(day().present.includes(p.id))setMode(p,null,true);});upd(1);}
 function fill(){const m=pred();Object.keys(m).forEach(k=>{const p=DB.people.find(x=>String(x.id)===k);if(p&&!day().present.includes(p.id))setMode(p,m[k].mode,true)});upd(1)}
 let sm=null,armDel=null,hidOpen=false,printed=false,msg='';
 const jd=()=>{const[y,m,d]=date.split('-').map(Number);return y+'年'+m+'月'+d+'日'};
@@ -283,12 +303,12 @@ function dbTab(){const d=ADM.db;if(!d)return '<div class="mut">Загрузка�
  return h}
 let admMsg='';
 const SCH_DAYS=['月','火','水','木','金','土','日'],SCH_SYM={day:'○',night:'泊',visit:'△'},SCH_NEXT={null:'day',day:'night',night:'visit',visit:null};
+let admSchMsg='';
 function admSched(){const L=DB.people.filter(p=>!p.del);
- let h='<p class="mut" style="margin:4px 0">Нажмите на ячейку: — → ○ приход → 泊 ночёвка → △ дом → —. Это расписание по дням недели, по нему создаются листы (если на день ещё нет записи).</p>';
- h+='<div class="row" style="margin-bottom:6px"><button id="schAll">Пн–Пт ○</button><button id="schClr">Очистить</button></div>';
- h+='<div style="overflow-x:auto"><table class="sx" style="font-size:13px"><tr><th style="text-align:left">Имя</th>'+SCH_DAYS.map(d=>`<th style="width:34px;text-align:center">${d}</th>`).join('')+'</tr>';
- h+=L.map(p=>`<tr><td style="white-space:nowrap">${esc(S(p).name)}</td>`+[0,1,2,3,4,5,6].map(i=>{const v=(p.sched&&p.sched[i])||null;return `<td style="text-align:center;padding:2px"><button data-sch="${p.id}:${i}" style="min-width:30px;padding:2px 0;border:1px solid #d5dbe2;background:${v?'#eef8f4':'#fff'};cursor:pointer">${v?SCH_SYM[v]:'<span style="color:#b3bcc6">—</span>'}</button></td>`;}).join('')+'</tr>').join('');
- return h+'</table></div>'}
+ let h=`<div class="sch-bar"><button class="sch-p" id="schSave">Сохранить график</button><button id="schAll">Заполнить Пн–Пт ○</button><button id="schClr">Очистить</button><span class="sch-hint">${esc(admSchMsg)}</span></div>`;
+ h+=`<div class="sch-legend"><span>○ <b>Приход</b> — приходит днём (通い)</span><span>泊 <b>Ночёвка</b> — остаётся на ночь (泊まり)</span><span>△ <b>Дом</b> — посещение на дому (訪問)</span><span>— не приходит</span></div>`;
+ h+='<div class="sch-scroll"><table class="sch-tbl"><thead><tr><th class="sch-nm">Имя</th>'+SCH_DAYS.map(d=>`<th>${d}</th>`).join('')+'</tr></thead><tbody>'+L.map(p=>`<tr><td class="sch-nm">${esc(S(p).name)}</td>`+[0,1,2,3,4,5,6].map(i=>{const v=(p.sched&&p.sched[i])||null;return `<td class="sch-cell" data-sch="${p.id}:${i}"><span class="sch-m ${v||'none'}">${v?SCH_SYM[v]:'—'}</span></td>`;}).join('')+'</tr>').join('')+'</tbody></table></div>';
+ return h}
 function admStaff(){const L=DB.staff;
  let h='<p class="mut">Работники для смен. Буква обязательна: при выборе работника в листе она подставляется сама и может быть изменена в листе только на этот день. Удалённый работник остаётся в уже сохранённых листах.</p>';
  h+='<table class="sx"><tr><th>№</th><th>Имя</th><th>Буква смены</th><th></th></tr>'+L.map((s,i)=>`<tr><td>${i+1}</td><td>${esc(s.name)}</td><td><input type="text" size="8" maxlength="16" data-stl="${i}" value="${esc(s.letter)}" placeholder="буква"></td><td><button data-stdel="${i}">Удалить</button></td></tr>`).join('')+'</table>';
@@ -378,7 +398,7 @@ function ui(){
  <div class="row"><input type="date" id="dt" value="${date}"><button id="pv1">←</button><button id="nx">→</button><b>（${WD[pd(date).getDay()]}）</b></div>
  <div style="margin-top:8px"><div class="pp hdr"><span class="hsp"></span><span class="nm"></span><span class="md3"><button data-sortm="day" title="наверх: 通">▲通</button><button data-sortm="night" title="наверх: 泊">▲泊</button><button data-sortm="visit" title="наверх: 訪">▲訪</button></span><span class="hsp2"></span></div>${P.slice().sort(byOrd).map(person).join('')}</div>
  ${(()=>{const hid=DB.people.filter(p=>p.v[0].from<=date&&off(p));return hid.length?`<details ${hidOpen?'open':''} ontoggle="hidOpen=this.open"><summary>欠席（${hid.length}）</summary>${hid.map(p=>`<div class="pp"><span class="nm">${esc(S(p).name)}</span><button data-a="sh" data-id="${p.id}">戻す</button><button data-a="pd" data-id="${p.id}">${armDel===p.id?'本当に削除？もう一度押してください':'完全に削除'}</button></div>`).join('')}</details>`:''})()}
- <div class="row"><button id="pred">いつも通りに設定</button><span class="mut">${Object.keys(PR).length?'★ いつもこの曜日に来る人':'同じ曜日のデータはまだありません'}</span></div>
+ <div class="row"><button id="pred">いつも通りに設定</button><button id="schd">スケジュール通り</button><span class="mut">${Object.keys(PR).length?'★ いつもこの曜日に来る人':'同じ曜日のデータはまだありません'}</span></div>
  <div class="row" style="margin-top:8px"><input type="text" id="np" placeholder="新しい名前" size="16"><select id="nk"><option value="regular">通い/泊まり</option><option value="visit">訪問</option></select><button id="add">＋ 追加</button></div>
  <h4>シフト</h4><div class="row">明: ${inp('dawn',0,SD.dawn[0])}${two('dawn')}</div>
  ${st.day.map((t,j)=>dayRow(j,t,false)).join('')}${st.day.length<9?dayRow(st.day.length,'',true):''}
@@ -426,6 +446,7 @@ U_.addEventListener('click',e=>{if(e.target.id==='lgo'){e.preventDefault();logou
  else if(b.id==='da'){setDay('staff.day',[...day().staff.day,'']);upd(1)}
  else if(b.id==='add'){const v=$('#np').value.trim();if(v){addP(v,$('#nk').value);upd(1)}}
  else if(b.id==='pred')fill();
+ else if(b.id==='schd')applySched();
  else if(b.id==='qadd'){ensure();save();if(!Q.includes(date)&&Q.length<15){Q.push(date);Q.sort();qsave()}ui()}
  else if(b.id==='qaw'||b.id==='qae'){const k=(b.id==='qaw'?'water':'excr')+'|'+date;if(!Q.includes(k)&&Q.length<15){Q.push(k);Q.sort();qsave()}ui()}
  else if(b.id==='qclr'){Q=[];qsave();ui()}
@@ -464,7 +485,8 @@ $('#admw').addEventListener('click',async e=>{const t=e.target;
   return}
  if(t.id==='b2off'){if(ADM.arm!=='b2off'){ADM.arm='b2off';t.textContent='Точно отключить?';return}ADM.arm='';try{await jp('db2_remove',{})}catch(e){}await admLoadDb();admDraw();return}
  if(t.dataset&&t.dataset.tab){ADM.tab=t.dataset.tab;ADM.arm='';if(ADM.tab==='d'){ADM.db=null;admDraw();await admLoadDb()}admDraw();return}
- if(t.id==='schAll'||t.id==='schClr'){DB.people.forEach(p=>{if(p.del)return;p.sched=[0,1,2,3,4,5,6].map(i=>(t.id==='schAll'&&i<5)?'day':null)});save();admDraw();return}
+ if(t.id==='schSave'){save();admSchMsg='сохранено';admDraw();return}
+ if(t.id==='schAll'||t.id==='schClr'){admSchMsg='';DB.people.forEach(p=>{if(p.del)return;p.sched=[0,1,2,3,4,5,6].map(i=>(t.id==='schAll'&&i<5)?'day':null)});save();admDraw();return}
  if(t.dataset&&t.dataset.sch){const[id,i]=t.dataset.sch.split(':').map(Number);const p=DB.people.find(x=>Number(x.id)===id);if(p){p.sched=p.sched||[null,null,null,null,null,null,null];p.sched[i]=SCH_NEXT[p.sched[i]];save();admDraw()}return}
  if(t.id==='stadd'){const n=($('#stn').value||'').trim(),l=($('#stl').value||'').trim();
   if(!n||!l){admMsg='Укажите имя и букву';admDraw();return}
