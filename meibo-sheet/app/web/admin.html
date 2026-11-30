@@ -97,7 +97,7 @@ const sp=e=>{e=String(e||'');const i=e.indexOf('\t');return i<0?['',e]:[e.slice(
 const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const save=()=>schedule();
 const log=(type,id,f,o,n)=>{DB.log.push({ts:new Date().toISOString(),type,id,f,o,n,date});if(DB.log.length>3000)DB.log.shift()};
-const blank=()=>({present:[],overnight:[],staff:{dawn:[],day:[],night:[]},other:''});
+const blank=()=>{const wd=(pd(date).getDay()+6)%7,present=[],overnight=[],modes={};DB.people.forEach(p=>{const mm=p.sched&&p.sched[wd];if(!mm||p.del||!vis(p,date))return;present.push(p.id);modes[p.id]=mm;if(mm==='night')overnight.push(p.id);});return {present,overnight,modes,staff:{dawn:[],day:[],night:[]},other:''};};
 const day=()=>DB.days[date]||blank();
 const ensure=()=>{let d=DB.days[date];if(!d){d=DB.days[date]={...blank(),staff:{dawn:prevNight(date),day:[],night:[]},seq:0}}return d};
 const setDay=(path,val,quiet)=>{const d=ensure(),[a,b]=path.split('.'),o=b?d[a][b]:d[a];if(b)d[a][b]=val;else d[a]=val;if(path==='staff.dawn')d.dawnManual=true;if(path==='staff.night'){const x=pd(date);x.setDate(x.getDate()+1);const nd=DB.days[dkey(x)];if(nd&&!nd.dawnManual)nd.staff.dawn=val.filter(Boolean)}if(!quiet&&JSON.stringify(o)!==JSON.stringify(val))log('day',date,path,o,val)};
@@ -282,6 +282,13 @@ function dbTab(){const d=ADM.db;if(!d)return '<div class="mut">Загрузка�
  if(ADM.link)h+=`<p><a href="${esc(ADM.link)}" target="_blank" rel="noopener noreferrer">Открыть страницу просмотра таблиц (только чтение, свой пароль)</a></p>`;
  return h}
 let admMsg='';
+const SCH_DAYS=['月','火','水','木','金','土','日'],SCH_SYM={day:'○',night:'泊',visit:'△'},SCH_NEXT={null:'day',day:'night',night:'visit',visit:null};
+function admSched(){const L=DB.people.filter(p=>!p.del);
+ let h='<p class="mut" style="margin:4px 0">Нажмите на ячейку: — → ○ приход → 泊 ночёвка → △ дом → —. Это расписание по дням недели, по нему создаются листы (если на день ещё нет записи).</p>';
+ h+='<div class="row" style="margin-bottom:6px"><button id="schAll">Пн–Пт ○</button><button id="schClr">Очистить</button></div>';
+ h+='<div style="overflow-x:auto"><table class="sx" style="font-size:13px"><tr><th style="text-align:left">Имя</th>'+SCH_DAYS.map(d=>`<th style="width:34px;text-align:center">${d}</th>`).join('')+'</tr>';
+ h+=L.map(p=>`<tr><td style="white-space:nowrap">${esc(S(p).name)}</td>`+[0,1,2,3,4,5,6].map(i=>{const v=(p.sched&&p.sched[i])||null;return `<td style="text-align:center;padding:2px"><button data-sch="${p.id}:${i}" style="min-width:30px;padding:2px 0;border:1px solid #d5dbe2;background:${v?'#eef8f4':'#fff'};cursor:pointer">${v?SCH_SYM[v]:'<span style="color:#b3bcc6">—</span>'}</button></td>`;}).join('')+'</tr>').join('');
+ return h+'</table></div>'}
 function admStaff(){const L=DB.staff;
  let h='<p class="mut">Работники для смен. Буква обязательна: при выборе работника в листе она подставляется сама и может быть изменена в листе только на этот день. Удалённый работник остаётся в уже сохранённых листах.</p>';
  h+='<table class="sx"><tr><th>№</th><th>Имя</th><th>Буква смены</th><th></th></tr>'+L.map((s,i)=>`<tr><td>${i+1}</td><td>${esc(s.name)}</td><td><input type="text" size="8" maxlength="16" data-stl="${i}" value="${esc(s.letter)}" placeholder="буква"></td><td><button data-stdel="${i}">Удалить</button></td></tr>`).join('')+'</table>';
@@ -301,8 +308,8 @@ function admPeople(){const L=[...DB.people].sort(byOrd);
   if(ADM.pedit===String(p.id))h+=`<tr><td colspan="6">${admForm(p)}</td></tr>`});
  return h+'</table>'}
 function admDraw(){const t=ADM.tab,ar=(id,op,l)=>`<button data-adm="${op}" data-id="${id}">${ADM.arm===id+':'+op?'Точно?':l}</button>`,tb=(k,l)=>`<button data-tab="${k}" ${t===k?'class="p"':''}>${l}</button>`;
- let h=`<a href="index.html" style="float:right">← К листу</a><h3>Администратор</h3><div class="row">${tb('s','Статистика')}${tb('p','Люди')}${tb('w','Работники')}${tb('u','Аккаунты'+(ADM.pending?' (ждут: '+ADM.pending+')':''))}${tb('c','Комментарии ('+ADM.comments.length+')')}${tb('d','База данных')}</div>`;
- if(t==='s')h+=statsHTML();else if(t==='p')h+=admPeople();else if(t==='w')h+=admStaff();
+ let h=`<a href="index.html" style="float:right">← К листу</a><h3>Администратор</h3><div class="row">${tb('s','Статистика')}${tb('p','Люди')}${tb('w','Работники')}${tb('x','Посещение')}${tb('u','Аккаунты'+(ADM.pending?' (ждут: '+ADM.pending+')':''))}${tb('c','Комментарии ('+ADM.comments.length+')')}${tb('d','База данных')}</div>`;
+ if(t==='s')h+=statsHTML();else if(t==='p')h+=admPeople();else if(t==='w')h+=admStaff();else if(t==='x')h+=admSched();
  else if(t==='u')h+='<table class="sx"><tr><th>Пользователь</th><th>Роль</th><th>Статус</th><th></th></tr>'+ADM.users.map(u=>`<tr><td>${esc(u.username)}</td><td>${u.role==='admin'?'администратор':'пользователь'}</td><td><select data-ulang="${u.id}"><option value="ja" ${u.lang!=='ru'?'selected':''}>日本語</option><option value="ru" ${u.lang==='ru'?'selected':''}>Русский</option></select></td><td>${{pending:'ждёт подтверждения',active:'активен',blocked:'остановлен'}[u.status]||esc(u.status)}</td><td>${u.role==='admin'?'':`${u.status!=='active'?ar(u.id,'approve','Подтвердить'):''} ${u.status==='active'?ar(u.id,'block','Остановить'):''} ${ar(u.id,'delete','Удалить')}`}</td></tr>`).join('')+'</table>';
  else if(t==='c')h+=ADM.comments.length?ADM.comments.map(c=>`<div class="hi"><b>${esc(c.username)}</b> <span class="mut">${esc(c.created_at)}</span> ${ar(c.id,'cdel','Удалить')}<pre style="white-space:pre-wrap;margin:4px 0">${esc(c.body)}</pre></div>`).join(''):'<div class="mut">Комментариев нет</div>';
  else h+=dbTab();
@@ -457,6 +464,8 @@ $('#admw').addEventListener('click',async e=>{const t=e.target;
   return}
  if(t.id==='b2off'){if(ADM.arm!=='b2off'){ADM.arm='b2off';t.textContent='Точно отключить?';return}ADM.arm='';try{await jp('db2_remove',{})}catch(e){}await admLoadDb();admDraw();return}
  if(t.dataset&&t.dataset.tab){ADM.tab=t.dataset.tab;ADM.arm='';if(ADM.tab==='d'){ADM.db=null;admDraw();await admLoadDb()}admDraw();return}
+ if(t.id==='schAll'||t.id==='schClr'){DB.people.forEach(p=>{if(p.del)return;p.sched=[0,1,2,3,4,5,6].map(i=>(t.id==='schAll'&&i<5)?'day':null)});save();admDraw();return}
+ if(t.dataset&&t.dataset.sch){const[id,i]=t.dataset.sch.split(':').map(Number);const p=DB.people.find(x=>Number(x.id)===id);if(p){p.sched=p.sched||[null,null,null,null,null,null,null];p.sched[i]=SCH_NEXT[p.sched[i]];save();admDraw()}return}
  if(t.id==='stadd'){const n=($('#stn').value||'').trim(),l=($('#stl').value||'').trim();
   if(!n||!l){admMsg='Укажите имя и букву';admDraw();return}
   if(DB.staff.length>=25){admMsg='Не больше 25 работников';admDraw();return}

@@ -48,7 +48,16 @@
   </div>
   <div id="app" style="display:none">
     <div class="card"><div class="hint" id="dayline"></div><div class="people" id="people"></div>
-      <div style="margin-top:10px"><button id="prt"></button> <span class="hint" id="prthint"></span></div></div>
+      <div style="margin-top:10px"><button id="prt"></button> <span class="hint" id="prthint"></span> <button id="setb" style="display:none"></button></div></div>
+    <div class="card" id="setcard" style="display:none">
+      <div class="hint" id="settitle"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <input id="surl" placeholder="http://192.168.1.10:1475" style="width:270px">
+        <input id="stok" type="password" autocomplete="off" style="width:270px">
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px"><button class="p" id="ssave"></button><button id="stest"></button></div>
+      <div id="sres" style="margin-top:8px;font-size:14px"></div>
+    </div>
     <div class="card" id="formcard"></div>
   </div>
 </main>
@@ -66,6 +75,7 @@ const TR = {
     printSheet:'名簿を印刷', printHint:'名簿の様式で印刷', printOff:'名簿が利用できません', popup:'ポップアップを許可してください',
     lockMsg:'修正は記入から5分以内に、記入した本人のみ可能です', notYours:'この方はあなたの担当ではありません', notToday:'本日の利用者ではありません', notSaved:'保存できませんでした',
     logout:'ログアウト', home:'自宅', pending2:'',
+    settingsBtn:'設定', settingsTitle:'meibo との接続（管理者）', url:'meibo のアドレス', token:'トークン（READ_TOKEN と同じ）', save:'保存', testConn:'接続テスト', saved:'保存しました', tokenKeep:'空欄のままなら変更しません',
     sec:{basic:'基本', bowel:'排泄', vitals:'バイタル', meal:'食事（A/B、X＝キャンセル）', meds:'服薬・臨薬', care:'ケア', act:'アクト', bill:'請求関係'},
     rows:{send:'送迎・訪問等', note:'注意点', lastBm:'最終排便', bmDays:'排便－日数', vitals:'BP / P / KT', meal:'食事', oyatsu:'おやつ', meds:'服薬', rinyaku:'臨薬', oral:'口腔ケア', seiyo:'整容', bath:'入浴', act:'1–7', bill:'請求'},
     ph:{send:'送迎・訪問など', note:'重要な情報', lastBm:'日付・時刻', oyatsu:'おやつ', rinyaku:'抗生物質 など', up:'上', low:'下', wash:'洗濯'},
@@ -80,6 +90,7 @@ const TR = {
     printSheet:'Печать листа', printHint:'полный лист в дизайне meibo', printOff:'Лист недоступен', popup:'Разрешите всплывающие окна',
     lockMsg:'Исправлять можно только 5 минут после записи и только записавшему. Обратитесь к модератору.', notYours:'Это не ваш работник.', notToday:'Этого человека нет в списке сегодня', notSaved:'Не сохранено',
     logout:'Выйти', home:'дом',
+    settingsBtn:'Настройки', settingsTitle:'Связь с meibo (администратор)', url:'Адрес meibo', token:'Токен (такой же, как READ_TOKEN)', save:'Сохранить', testConn:'Тест соединения', saved:'Сохранено', tokenKeep:'пусто — не менять',
     sec:{basic:'Основное', bowel:'Стул', vitals:'Показатели', meal:'Питание (A/B, X = отмена)', meds:'Лекарства', care:'Уход', act:'Активность', bill:'Счета'},
     rows:{send:'Перевозка / визиты', note:'Заметка (важное)', lastBm:'Последний стул', bmDays:'Дней без стула', vitals:'АД / пульс / t°', meal:'Питание', oyatsu:'Перекус', meds:'Лекарства', rinyaku:'Разовые лекарства', oral:'Уход за полостью рта', seiyo:'Гигиена', bath:'Душ / ванна', act:'1–7', bill:'Счета'},
     ph:{send:'перевозка, визиты', note:'важное', lastBm:'дата, время', oyatsu:'перекус', rinyaku:'антибиотики и др.', up:'верх', low:'низ', wash:'стирка'},
@@ -115,6 +126,9 @@ async function boot(){
   document.getElementById('auth').style.display='none'; document.getElementById('app').style.display='';
   document.getElementById('dayline').textContent=T('today')+': '+r.j.day+(ME.staff_name?' · '+T('meAs')+': '+ME.staff_name:' · '+T('notLinked'));
   document.getElementById('prt').textContent=T('printSheet'); document.getElementById('prthint').textContent=T('printHint');
+  document.getElementById('setb').textContent=T('settingsBtn'); document.getElementById('setb').style.display=ME.role==='admin'?'':'none';
+  document.getElementById('settitle').textContent=T('settingsTitle'); document.getElementById('surl').placeholder=T('url'); document.getElementById('stok').placeholder=T('token');
+  document.getElementById('ssave').textContent=T('save'); document.getElementById('stest').textContent=T('testConn');
   await loadPeople();
 }
 async function loadPeople(){
@@ -193,6 +207,19 @@ async function printSheet(){
   const w=window.open('','_blank'); if(!w){ alert(T('popup')); return; }
   w.document.open(); w.document.write(html); w.document.close();
 }
+// ---------- connection settings (administrator): address, token, test ----------
+function setRes(text,ok){const el=document.getElementById('sres');el.textContent=text;el.style.color=ok?'#15803d':'#b91c1c';}
+async function loadSettings(){const r=await api('settings_get'); if(r.status!==200) return;
+  document.getElementById('surl').value=r.j.url||''; const tk=document.getElementById('stok'); tk.value='';
+  tk.placeholder=r.j.has_token?(r.j.token_masked+' · '+T('tokenKeep')):T('token'); setRes('',true);}
+document.getElementById('setb').onclick=async()=>{const c=document.getElementById('setcard'); const open=c.style.display==='none';
+  c.style.display=open?'':'none'; if(open) await loadSettings();};
+document.getElementById('ssave').onclick=async()=>{
+  const r=await api('settings_save',{url:document.getElementById('surl').value.trim(),token:document.getElementById('stok').value.trim()});
+  setRes(r.j.ok?T('saved'):(r.j.msg||'error'),!!r.j.ok); if(r.j.ok){ await loadSettings(); await loadPeople(); } };
+document.getElementById('stest').onclick=async()=>{ setRes('…',true);
+  const r=await api('settings_test',{url:document.getElementById('surl').value.trim(),token:document.getElementById('stok').value.trim()});
+  setRes(r.j.msg||'error',!!r.j.ok); };
 boot();
 </script>
 </body>

@@ -22,5 +22,6 @@ function crm_db() {
     // one value per (day, person, field); who wrote it and when
     $db->exec("CREATE TABLE IF NOT EXISTS entries (day DATE NOT NULL, person_key VARCHAR(64) NOT NULL, field VARCHAR(64) NOT NULL,
         value TEXT NOT NULL, set_by INT NOT NULL, set_at INT NOT NULL, PRIMARY KEY (day, person_key, field)) $t");
+    $db->exec("CREATE TABLE IF NOT EXISTS settings (k VARCHAR(64) PRIMARY KEY, v TEXT NOT NULL) $t");
     return $db;
 }

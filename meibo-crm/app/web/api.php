@@ -28,8 +28,8 @@ function allowed_field($f) {
 }
 
 function sync_from_meibo($db, $today) {
-    $url = crm_cfg('MEIBO_URL', 'MEIBO_URL', '');
-    $tok = crm_cfg('MEIBO_TOKEN', 'MEIBO_TOKEN', '');
+    $url = meibo_setting($db, 'MEIBO_URL', 'MEIBO_URL');
+    $tok = meibo_setting($db, 'MEIBO_TOKEN', 'MEIBO_TOKEN');
     if ($url === '' || $tok === '' || $tok === 'CHANGE-ME-READ-TOKEN') return 'off';
     $ctx = stream_context_create(['http' => ['method' => 'GET', 'timeout' => 5, 'ignore_errors' => true,
         'header' => "X-Read-Token: " . $tok . "\r\n"]]);
@@ -45,6 +45,30 @@ function sync_from_meibo($db, $today) {
     $db->commit();
     return 'ok';
 }
+
+function meibo_setting($db, $key, $env) {
+    $st = $db->prepare('SELECT v FROM settings WHERE k = ?'); $st->execute([$key]);
+    $v = $st->fetchColumn();
+    if ($v !== false && $v !== '') return (string)$v;
+    return (string)crm_cfg($env, $env, '');
+}
+// one test call to meibo's read-only endpoint; returns a readable result
+function meibo_ping($url, $tok, $day) {
+    if ($url === '' || $tok === '') return ['ok'=>false, 'msg'=>'Укажите адрес и токен.'];
+    $ctx = stream_context_create(['http' => ['method' => 'GET', 'timeout' => 6, 'ignore_errors' => true, 'header' => "X-Read-Token: " . $tok . "\r\n"]]);
+    $raw = @file_get_contents(rtrim($url, '/') . '/api_read.php?day=' . urlencode($day), false, $ctx);
+    if ($raw === false) return ['ok'=>false, 'msg'=>'Нет связи с адресом. Проверьте IP и порт 1475 и что meibo-sheet запущен.'];
+    $code = 0;
+    if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m)) $code = (int)$m[1];
+    $j = json_decode($raw, true);
+    if ($code === 404 && is_array($j) && (isset($j['error']) && $j['error'] === 'off')) return ['ok'=>false, 'msg'=>'В meibo-sheet не задан READ_TOKEN (стоит CHANGE-ME или пусто).'];
+    if ($code === 403) return ['ok'=>false, 'msg'=>'Токен не совпадает с READ_TOKEN в meibo-sheet.'];
+    if ($code === 404) return ['ok'=>false, 'msg'=>'В meibo-sheet нет api_read.php. Обновите meibo-sheet до версии 1.9.13 или новее.'];
+    if (!is_array($j) || empty($j['ok'])) return ['ok'=>false, 'msg'=>'meibo ответил, но не в ожидаемом формате.'];
+    $n = is_array($j['people'] ?? null) ? count($j['people']) : 0;
+    return ['ok'=>true, 'msg'=>'Связь работает. На ' . $day . ' в meibo отмечено людей: ' . $n . ($n === 0 ? ' (отметьте людей в meibo на эту дату).' : '.')];
+}
+
 $db = crm_db();
 $a = isset($_GET['a']) ? $_GET['a'] : '';
 $in = json_decode(file_get_contents('php://input'), true);
@@ -126,7 +150,7 @@ if ($a === 'save') {
 
 // the sheet of today as meibo draws it: meibo's full snapshot (read-only) + worker entries merged into it for printing only
 if ($a === 'sheet') {
-    $url = crm_cfg('MEIBO_URL', 'MEIBO_URL', ''); $tok = crm_cfg('MEIBO_TOKEN', 'MEIBO_TOKEN', '');
+    $url = meibo_setting($db, 'MEIBO_URL', 'MEIBO_URL'); $tok = meibo_setting($db, 'MEIBO_TOKEN', 'MEIBO_TOKEN');
     if ($url === '' || $tok === '' || $tok === 'CHANGE-ME-READ-TOKEN') out(['ok'=>false,'error'=>'meibo_off'], 503);
     $ctx = stream_context_create(['http' => ['method' => 'GET', 'timeout' => 8, 'ignore_errors' => true,
         'header' => "X-Read-Token: " . $tok . "\r\n"]]);
@@ -145,6 +169,28 @@ if ($a === 'sheet') {
         if (isset($byKey[$key])) $ent[$name] = $byKey[$key];
     }
     out(['ok'=>true, 'day'=>$today, 'snapshot'=>$j['snapshot'], 'entries'=>(object)$ent]);
+}
+
+// settings of the connection to meibo, set from the web page (administrator only)
+if ($isAdmin && $a === 'settings_get') {
+    $tok = meibo_setting($db, 'MEIBO_TOKEN', 'MEIBO_TOKEN');
+    $masked = $tok === '' ? '' : str_repeat('•', max(0, strlen($tok) - 4)) . substr($tok, -4);
+    out(['ok'=>true, 'url'=>meibo_setting($db, 'MEIBO_URL', 'MEIBO_URL'), 'token_masked'=>$masked, 'has_token'=>$tok !== '']);
+}
+if ($isAdmin && $a === 'settings_save') {
+    $url = trim((string)($in['url'] ?? ''));
+    if ($url !== '' && !preg_match('#^https?://[A-Za-z0-9.\-]+(:\d{1,5})?/?$#', $url)) out(['ok'=>false, 'msg'=>'Адрес в формате http://192.168.1.10:1475'], 400);
+    $tok = trim((string)($in['token'] ?? ''));
+    if ($tok !== '' && strlen($tok) < 16) out(['ok'=>false, 'msg'=>'Токен не короче 16 знаков.'], 400);
+    $db->prepare('REPLACE INTO settings (k, v) VALUES (?, ?)')->execute(['MEIBO_URL', rtrim($url, '/')]);
+    if ($tok !== '') $db->prepare('REPLACE INTO settings (k, v) VALUES (?, ?)')->execute(['MEIBO_TOKEN', $tok]);
+    out(['ok'=>true]);
+}
+if ($isAdmin && $a === 'settings_test') {
+    $url = trim((string)($in['url'] ?? '')); $tok = trim((string)($in['token'] ?? ''));
+    if ($url === '') $url = meibo_setting($db, 'MEIBO_URL', 'MEIBO_URL');
+    if ($tok === '') $tok = meibo_setting($db, 'MEIBO_TOKEN', 'MEIBO_TOKEN');
+    out(meibo_ping(rtrim($url, '/'), $tok, $today));
 }
 
 // administrator only: approve accounts, link a worker to his name, manage today's people
