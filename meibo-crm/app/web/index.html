@@ -210,9 +210,11 @@ async function printSheet(){
     p.v=(p.v||[]).filter(v=>v.from!==day).concat([{from:day,s:base}]).sort((x,y)=>x.from<y.from?-1:x.from>y.from?1:0);
   });
   const sheetSrc=await fetch('sheet-bundle.js').then(x=>x.text());
+  const fillSrc=await fetch('sheet-fill.js').then(x=>x.text());
+  const entJ=JSON.stringify(ents).replace(/</g,'\\u003c');
   const css=await fetch('sheet.css').then(x=>x.text());
   const data=JSON.stringify(snap).replace(/</g,'\\u003c');
-  const html='<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>'+day+'_利用者名簿</title><style>'+css+'</style></head><body><div id="sheet"></div><script>'+sheetSrc+'\n;DB='+data+';date='+JSON.stringify(day)+';(function(){var el=document.getElementById("sheet");var o=sheetInner();el.style.setProperty("--r",o.r+"mm");el.innerHTML=o.html;place(el,o);setTimeout(function(){window.print();},300);})();<\/script></body></html>';
+  const html='<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>'+day+'_利用者名簿</title><style>'+css+'</style></head><body><div id="sheet"></div><script>'+sheetSrc+'\n;'+fillSrc+'\n;var ENT='+entJ+';DB='+data+';date='+JSON.stringify(day)+';(function(){var el=document.getElementById("sheet");var o=sheetInner();el.style.setProperty("--r",o.r+"mm");el.innerHTML=o.html;place(el,o);fillEntries(el,ENT);setTimeout(function(){window.print();},300);})();<\/script></body></html>';
   const w=window.open('','_blank'); if(!w){ alert(T('popup')); return; }
   w.document.open(); w.document.write(html); w.document.close();
 }
