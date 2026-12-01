@@ -305,11 +305,20 @@ function dbTab(){const d=ADM.db;if(!d)return '<div class="mut">Загрузка�
 let admMsg='';
 const SCH_DAYS=['月','火','水','木','金','土','日'],SCH_SYM={day:'○',night:'泊',visit:'△',hosp:'入院'},SCH_NEXT={null:'day',day:'night',night:'visit',visit:'hosp',hosp:null};
 let admSchMsg='';
-function admSched(){const L=DB.people.filter(p=>!p.del);
- let h=`<div class="sch-bar"><button class="sch-p" id="schSave">Сохранить график</button><button id="schAll">Заполнить Пн–Пт ○</button><button id="schClr">Очистить</button><span class="sch-hint">${esc(admSchMsg)}</span></div>`;
- h+=`<div class="sch-legend"><span>○ <b>Приход</b> — приходит днём (通い)</span><span>泊 <b>Ночёвка</b> — остаётся на ночь (泊まり)</span><span>△ <b>Дом</b> — посещение на дому (訪問)</span><span>入院 <b>В стационаре</b> — не приходит</span><span>— не приходит</span></div>`;
+let admPlanDate=null; const PLANSEL={};
+const PLAN_OPTS=[['sch','по расписанию'],['day','○ приход'],['night','泊 ночёвка'],['visit','△ дом'],['hosp','入院 в стационаре']];
+function admSched(){const L=DB.people.filter(p=>!p.del); const pdv=admPlanDate||dkey(new Date()); const sel=PLANSEL[pdv]||{}; const wd=(pd(pdv).getDay()+6)%7;
+ let h=`<div class="sch-bar"><b>План на дату</b><input type="date" id="pdate" value="${pdv}"><button class="sch-p" id="planSave">Сохранить план на дату</button><span class="sch-hint">${esc(admSchMsg)}</span></div>`;
+ h+='<div class="sch-scroll" style="margin-bottom:14px"><table class="sch-tbl"><thead><tr><th class="sch-nm">Имя</th><th>Отметка на дату</th></tr></thead><tbody>'+L.map(p=>{const cur=sel[p.id]||'sch';const wv=(p.sched&&p.sched[wd])||null;return `<tr><td class="sch-nm">${esc(S(p).name)}</td><td><select data-plan="${p.id}" style="font:inherit;padding:3px">`+PLAN_OPTS.map(([k,l])=>`<option value="${k}" ${cur===k?'selected':''}>${k==='sch'?'по расписанию ('+(wv?SCH_SYM[wv]:'—')+')':l}</option>`).join('')+'</select></td></tr>';}).join('')+'</tbody></table></div>';
+ h+=`<div class="sch-bar"><b>Недельное расписание</b></div>`;
+ h+=`<div class="sch-legend"><span>○ <b>Приход</b></span><span>泊 <b>Ночёвка</b></span><span>△ <b>Дом</b></span><span>入院 <b>В стационаре</b></span><span>— не приходит</span></div>`;
  h+='<div class="sch-scroll"><table class="sch-tbl"><thead><tr><th class="sch-nm">Имя</th>'+SCH_DAYS.map(d=>`<th>${d}</th>`).join('')+'</tr></thead><tbody>'+L.map(p=>`<tr><td class="sch-nm">${esc(S(p).name)}</td>`+[0,1,2,3,4,5,6].map(i=>{const v=(p.sched&&p.sched[i])||null;return `<td class="sch-cell" data-sch="${p.id}:${i}"><span class="sch-m ${v||'none'}">${v?SCH_SYM[v]:'—'}</span></td>`;}).join('')+'</tr>').join('')+'</tbody></table></div>';
  return h}
+// writes the chosen plan into the sheet of that date (present, modes, overnight); 'по расписанию' takes the weekly schedule
+function savePlan(d){const sel=PLANSEL[d]||{}; const wd=(pd(d).getDay()+6)%7; const pr=[],ov=[],md={};
+ DB.people.forEach(p=>{if(p.del)return; const c=sel[p.id]||'sch'; const mm=(c==='sch')?((p.sched&&p.sched[wd])||null):(c==='hosp'?null:c);
+   if(!mm||mm==='hosp'||!vis(p,d))return; pr.push(p.id); md[p.id]=mm; if(mm==='night')ov.push(p.id);});
+ const keep=date; date=d; setDay('present',pr,true); setDay('overnight',ov,true); setDay('modes',md,true); date=keep; save(); }
 function admStaff(){const L=DB.staff;
  let h='<p class="mut">Работники для смен. Буква обязательна: при выборе работника в листе она подставляется сама и может быть изменена в листе только на этот день. Удалённый работник остаётся в уже сохранённых листах.</p>';
  h+='<table class="sx"><tr><th>№</th><th>Имя</th><th>Буква смены</th><th></th></tr>'+L.map((s,i)=>`<tr><td>${i+1}</td><td>${esc(s.name)}</td><td><input type="text" size="8" maxlength="16" data-stl="${i}" value="${esc(s.letter)}" placeholder="буква"></td><td><button data-stdel="${i}">Удалить</button></td></tr>`).join('')+'</table>';
@@ -486,6 +495,7 @@ $('#admw').addEventListener('click',async e=>{const t=e.target;
   return}
  if(t.id==='b2off'){if(ADM.arm!=='b2off'){ADM.arm='b2off';t.textContent='Точно отключить?';return}ADM.arm='';try{await jp('db2_remove',{})}catch(e){}await admLoadDb();admDraw();return}
  if(t.dataset&&t.dataset.tab){ADM.tab=t.dataset.tab;ADM.arm='';if(ADM.tab==='d'){ADM.db=null;admDraw();await admLoadDb()}admDraw();return}
+ if(t.id==='planSave'){const d=admPlanDate||dkey(new Date());savePlan(d);admSchMsg='план сохранён на '+d;admDraw();return}
  if(t.id==='schSave'){save();admSchMsg='сохранено';admDraw();return}
  if(t.id==='schAll'||t.id==='schClr'){admSchMsg='';DB.people.forEach(p=>{if(p.del)return;p.sched=[0,1,2,3,4,5,6].map(i=>(t.id==='schAll'&&i<5)?'day':null)});save();admDraw();return}
  if(t.dataset&&t.dataset.sch){const[id,i]=t.dataset.sch.split(':').map(Number);const p=DB.people.find(x=>Number(x.id)===id);if(p){p.sched=p.sched||[null,null,null,null,null,null,null];p.sched[i]=SCH_NEXT[p.sched[i]];save();admDraw()}return}
@@ -501,7 +511,7 @@ $('#admw').addEventListener('click',async e=>{const t=e.target;
  const op=t.dataset&&t.dataset.adm;if(!op)return;const key=t.dataset.id+':'+op;
  if(op!=='approve'&&ADM.arm!==key){ADM.arm=key;admDraw();return}
  ADM.arm='';try{if(op==='cdel')await jp('comment_delete',{id:+t.dataset.id});else await jp('user_set',{id:+t.dataset.id,op});await admRefresh();ADM.comments=(await jp('comments_list',{})).comments}catch(x){}admDraw()});
-$('#admw').addEventListener('change',async e=>{if(e.target.dataset&&e.target.dataset.stl!==undefined){const i=+e.target.dataset.stl,v=e.target.value.trim();if(v&&DB.staff[i]){DB.staff[i].letter=v;admMsg='';log('staff','roster','letter',null,v);upd(0)}else{admMsg='Буква не может быть пустой';admDraw()}return}if(e.target.dataset&&e.target.dataset.ulang){try{await jp('user_set',{id:+e.target.dataset.ulang,op:'lang',lang:e.target.value});await admRefresh();admDraw()}catch(x){}return}const t=e.target;if(t.id==='sm'){sm=t.value||null;admDraw();return}if(t.dataset&&t.dataset.apos){const v=parseInt(t.value,10);if(v>0)moveP(t.dataset.apos,v-1)}});
+$('#admw').addEventListener('change',async e=>{if(e.target.id==='pdate'){admPlanDate=e.target.value;admSchMsg='';admDraw();return}if(e.target.dataset&&e.target.dataset.plan!==undefined){const d=admPlanDate||dkey(new Date());(PLANSEL[d]=PLANSEL[d]||{})[e.target.dataset.plan]=e.target.value;admSchMsg='не сохранено';admDraw();return}if(e.target.dataset&&e.target.dataset.stl!==undefined){const i=+e.target.dataset.stl,v=e.target.value.trim();if(v&&DB.staff[i]){DB.staff[i].letter=v;admMsg='';log('staff','roster','letter',null,v);upd(0)}else{admMsg='Буква не может быть пустой';admDraw()}return}if(e.target.dataset&&e.target.dataset.ulang){try{await jp('user_set',{id:+e.target.dataset.ulang,op:'lang',lang:e.target.value});await admRefresh();admDraw()}catch(x){}return}const t=e.target;if(t.id==='sm'){sm=t.value||null;admDraw();return}if(t.dataset&&t.dataset.apos){const v=parseInt(t.value,10);if(v>0)moveP(t.dataset.apos,v-1)}});
 const _ui0=ui;ui=function(){_ui0();i18nApply(document.body)};
 const _admDraw0=admDraw;admDraw=function(){_admDraw0();i18nApply(document.body)};
 const _showAuth0=showAuth;showAuth=function(){_showAuth0();i18nApply(document.body)};
