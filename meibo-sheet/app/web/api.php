@@ -427,6 +427,17 @@ try {
         @unlink($tmpOut);
         exit;
 
+    case 'token_get':
+        if (!$isAdmin) { out(['error' => 'forbidden'], 403); }
+        require_once __DIR__ . '/token.php';
+        out(['ok' => true, 'token' => read_token_value($db)]);
+    case 'token_gen':
+        if (!$isAdmin) { out(['error' => 'forbidden'], 403); }
+        $tok = bin2hex(random_bytes(24));
+        $db->exec("CREATE TABLE IF NOT EXISTS admin_settings (k VARCHAR(32) NOT NULL PRIMARY KEY, v VARCHAR(255) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $db->prepare('REPLACE INTO admin_settings (k, v) VALUES (?, ?)')->execute(['read_token', $tok]);
+        out(['ok' => true, 'token' => $tok]);
+
     case 'admin_link':
         if (!$isAdmin) { out(['error' => 'forbidden'], 403); }
         out(['url' => 'kanri.php?k=' . admin_key()]);

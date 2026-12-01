@@ -3,13 +3,14 @@
 // Off unless READ_TOKEN is set in docker-compose.yml. Used by the MeiboCrm application.
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
-$token = (string)getenv('READ_TOKEN');
-if ($token === '' || $token === 'CHANGE-ME-READ-TOKEN') { http_response_code(404); echo '{"error":"off"}'; exit; }
+require __DIR__ . '/token.php';
+$db = new PDO('mysql:host=' . (getenv('DB_HOST') ?: 'db') . ';dbname=' . (getenv('DB_NAME') ?: 'meibo') . ';charset=utf8mb4',
+    getenv('DB_USER') ?: 'meibo', getenv('DB_PASS') ?: '', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$token = read_token_value($db);
+if ($token === '') { http_response_code(404); echo '{"error":"off"}'; exit; }
 $given = isset($_SERVER['HTTP_X_READ_TOKEN']) ? (string)$_SERVER['HTTP_X_READ_TOKEN'] : '';
 if (!hash_equals($token, $given)) { http_response_code(403); echo '{"error":"token"}'; exit; }
 $day = (isset($_GET['day']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['day'])) ? $_GET['day'] : date('Y-m-d');
-$db = new PDO('mysql:host=' . (getenv('DB_HOST') ?: 'db') . ';dbname=' . (getenv('DB_NAME') ?: 'meibo') . ';charset=utf8mb4',
-    getenv('DB_USER') ?: 'meibo', getenv('DB_PASS') ?: '', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 function pick_version($p, $d) {
     $s = null;
     foreach ((isset($p['v']) && is_array($p['v'])) ? $p['v'] : [] as $i => $ver) {
