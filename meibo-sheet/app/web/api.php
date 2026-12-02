@@ -344,7 +344,11 @@ try {
         foreach (['host', 'port', 'name', 'user', 'pass'] as $k) { settings_put($db, 'b_' . $k, $f[$k]); }
         settings_put($db, 'b_enabled', '1');
         settings_put($db, 'last_sync_at', '0');
-        out(['ok' => true, 'sync' => sync_try($db, true, true)]);
+        // the data of the external base is copied into the internal one; the internal base stays the main one,
+        // and the external one is kept up to date by the regular synchronisation (backup)
+        $Bx = db_open_b($db, 8);
+        $counts = db_copy_all($Bx, $db);
+        out(['ok' => true, 'copied' => array_sum($counts), 'msg' => 'Данные внешней базы скопированы во внутреннюю. Внутренняя — основная, внешняя — резервная.']);
 
     case 'db2_remove':
         if (!$isAdmin) { out(['error' => 'forbidden'], 403); }
