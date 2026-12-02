@@ -3,6 +3,7 @@
    To add a text: the Japanese text exactly as shown on the page is the key, the Russian text is the value. */
 let LANG = 'ja';
 const I18N_RU = {
+  "スケジュール通り": "Согласно расписанию",
   "コメント": "Комментарий",
   "閉じる": "Закрыть",
   "ログイン": "Войти",

@@ -23,6 +23,7 @@ try {
 try {
     // ---------- actions that do not need a login ----------
     if ($a === 'register') {
+        if ((int)$db->query('SELECT COUNT(*) FROM users')->fetchColumn() > 0 && !flag_on($db, 'register')) out(['ok' => false, 'error' => 'closed'], 403);
         $name = trim((string)(isset($in['u']) ? $in['u'] : ''));
         $pass = (string)(isset($in['p']) ? $in['p'] : '');
         $len = function_exists('mb_strlen') ? mb_strlen($name, 'UTF-8') : strlen($name);
@@ -40,8 +41,8 @@ try {
             out(['ok' => true, 'status' => 'active', 'role' => 'admin']);
         }
         // everybody else waits until the administrator approves (once)
-        $db->prepare("INSERT INTO users (username, pass_hash, role, status, upd) VALUES (?, ?, 'user', 'pending', ?)")->execute([$name, $hash, now_ms()]);
-        out(['ok' => true, 'status' => 'pending', 'role' => 'user']);
+        $db->prepare("INSERT INTO users (username, pass_hash, role, status, upd) VALUES (?, ?, 'user', ?, ?)")->execute([$name, $hash, flag_on($db, 'approve') ? 'pending' : 'active', now_ms()]);
+        out(['ok' => true, 'status' => flag_on($db, 'approve') ? 'pending' : 'active', 'role' => 'user']);
     }
 
     if ($a === 'import_sql') {
@@ -104,7 +105,7 @@ try {
     }
 
     if ($a === 'status') {
-        out(['users' => (int)$db->query('SELECT COUNT(*) FROM users')->fetchColumn()]);
+        out(['users' => (int)$db->query('SELECT COUNT(*) FROM users')->fetchColumn(), 'register' => flag_on($db, 'register')]);
     }
 
     // ---------- everything below needs an approved, logged-in user ----------
@@ -112,6 +113,7 @@ try {
     if ($user === null) { out(['error' => 'auth'], 401); }
     $isAdmin = ($user['role'] === 'admin');
 
+    if ($a === 'flags') out(['ok' => true, 'flags' => flags_all($db)]);
     if ($a === 'me') {
         out(['ok' => true, 'user' => ['username' => $user['username'], 'role' => $user['role'], 'lang' => $user['lang'] ?: 'ja']]);
     }
@@ -441,6 +443,16 @@ try {
         $db->exec("CREATE TABLE IF NOT EXISTS admin_settings (k VARCHAR(32) NOT NULL PRIMARY KEY, v VARCHAR(255) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         $db->prepare('REPLACE INTO admin_settings (k, v) VALUES (?, ?)')->execute(['read_token', $tok]);
         out(['ok' => true, 'token' => $tok]);
+
+    case 'settings_get':
+        if (!$isAdmin) { out(['error' => 'forbidden'], 403); }
+        out(['ok' => true, 'flags' => flags_all($db)]);
+    case 'settings_save':
+        if (!$isAdmin) { out(['error' => 'forbidden'], 403); }
+        $fk = (string)($in['flag'] ?? '');
+        if (!in_array($fk, ['comments', 'register', 'approve', 'sync'], true)) out(['ok' => false], 400);
+        settings_put($db, 'f_' . $fk, ((string)($in['value'] ?? '0')) === '1' ? '1' : '0');
+        out(['ok' => true]);
 
     case 'admin_link':
         if (!$isAdmin) { out(['error' => 'forbidden'], 403); }

@@ -284,6 +284,7 @@ function sync_run($A, $B, $full) {
 
 // runs the synchronisation when it is due (every 2 minutes) or when it is forced
 function sync_try($A, $force, $full) {
+    if (!$force && !flag_on($A, 'sync')) return ['ok' => true, 'ran' => false];
     $s = settings_get($A);
     if (empty($s['b_enabled'])) { return ['ok' => false, 'ran' => false, 'msg' => 'Ручное подключение не настроено.']; }
     $last = isset($s['last_sync_at']) ? (int)$s['last_sync_at'] : 0;
@@ -340,4 +341,13 @@ function db_copy_all($src, $dst) {
     }
     $dst->commit();
     return $counts;
+}
+
+
+// ---------- administrator settings (flags) — stored in the settings table; the default is 'on' ----------
+function flag_on($db, $k) { $s = settings_get($db); return !isset($s['f_' . $k]) || $s['f_' . $k] === '1'; }
+function flags_all($db) {
+    $s = settings_get($db); $o = [];
+    foreach (['comments', 'register', 'approve', 'sync'] as $k) { $o[$k] = !isset($s['f_' . $k]) || $s['f_' . $k] === '1'; }
+    return $o;
 }
