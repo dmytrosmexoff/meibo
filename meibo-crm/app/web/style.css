@@ -1,0 +1,26 @@
+:root { --ink:#1c2630; --mut:#6b7785; --line:#d5dbe2; --acc:#00806a; --on:#00a884; --bg:#eef1f4; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.4 system-ui,"Hiragino Sans","Yu Gothic",Meiryo,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--acc); color:#fff; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; gap:8px; position:sticky; top:0; z-index:5; }
+  header b { font-size:16px; }
+  main { padding:12px; max-width:900px; margin:0 auto; }
+  .card { background:#fff; border-radius:10px; padding:14px; box-shadow:0 1px 0 var(--line); margin-bottom:12px; }
+  input, select { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; }
+  input.m { width:100%; }
+  button { font:inherit; padding:8px 12px; border:1px solid var(--line); background:#fff; border-radius:8px; cursor:pointer; }
+  button.p { background:var(--acc); color:#fff; border-color:var(--acc); }
+  button:disabled { opacity:.45; cursor:default; }
+  .err { color:#b91c1c; font-size:14px; min-height:1.2em; }
+  .people { display:flex; flex-wrap:wrap; gap:6px; }
+  .people button.on { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .grid { display:grid; grid-template-columns:170px 1fr; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#fff; }
+  .grid > div { padding:7px 8px; border-bottom:1px solid #eef1f4; min-width:0; }
+  .grid > .k { background:#f6f8fa; font-weight:600; font-size:13px; }
+  .grid > .sec { grid-column:1 / -1; background:#e9eef3; color:var(--acc); font-weight:700; font-size:12px; }
+  .grid > .v { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .chk { display:inline-flex; gap:4px; align-items:center; border:1px solid var(--line); border-radius:6px; padding:4px 8px; cursor:pointer; background:#fff; }
+  .chk.on { background:#e3f5f0; border-color:var(--on); }
+  .hint { font-size:12px; color:var(--mut); }
+  input.s { width:64px; text-align:center; }
+  textarea { font:inherit; width:100%; border:1px solid var(--line); border-radius:8px; padding:6px; min-height:50px; }
+  @media (max-width:640px) { .grid { grid-template-columns:110px 1fr; } }

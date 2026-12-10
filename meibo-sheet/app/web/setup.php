@@ -41,10 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 ?><!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Первый запуск</title>
-<style>body{font:15px/1.4 system-ui,sans-serif;background:#eef1f4;margin:0;padding:20px}.box{background:#fff;max-width:520px;margin:0 auto;padding:20px;border-radius:10px}
-label{display:block;margin:10px 0 4px;font-weight:600}input{width:100%;box-sizing:border-box;padding:8px;border:1px solid #bbb;border-radius:6px;font:inherit}
-button{font:inherit;padding:9px 14px;border:1px solid #99a;border-radius:6px;background:#f5f6f8;cursor:pointer;margin:12px 8px 0 0}button.p{background:#00806a;color:#fff;border-color:#00806a}
-.msg{margin:12px 0;padding:10px;border-radius:6px;background:#f2f4f7}.ok{background:#e4f6e8}.er{background:#fde8e8}.sm{color:#667;font-size:13px}</style></head>
+<link rel="stylesheet" href="setup.css"></head>
 <body><div class="box"><h2 style="margin-top:0">Первый запуск</h2>
 <p class="sm">Шаг 1. Выберите основную базу. Внутренняя база создаётся приложением и остаётся основной. Внешняя база (необязательно) копируется во внутреннюю при подключении и остаётся резервной.</p>
 <?php if ($msg !== ''): ?><div class="msg <?php echo $ok ? 'ok' : 'er'; ?>"><?php echo h($msg); ?></div><?php endif; ?>
