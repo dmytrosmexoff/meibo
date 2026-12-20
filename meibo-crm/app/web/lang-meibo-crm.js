@@ -1,0 +1,70 @@
+// Все статические слова приложения meibo-crm: японский (ja) и русский (ru).
+// The language follows the device (Russian if the device is Russian, otherwise Japanese);
+// the top bar also lets the user switch it.
+const LANG_MEIBO_CRM = {
+  ja: {
+    title: 'MeiboCrm — デモ',
+    role: '役割',
+    langLabel: '言語',
+    roles: { worker: '職員', moderator: 'モデレーター', admin: '管理者', super: 'Admin' },
+    roleInfo: { all: '全項目を編集できます', worker: '空欄を入力できます。自分の入力は5分以内に修正できます', moderator: '全項目を編集できます（時間制限なし）' },
+    dayLine: (d, n) => `今日: ${d} · 登録: ${n}名`,
+    kind: { day: '通い（приходит）', night: '泊まり（ночёвка）', visit: '訪問（дом）' },
+    allowedIn: 'meibo で許可',
+    medsNone: 'なし',
+    rinyakuOn: '臨時薬あり',
+    notAllowed: 'meibo で未設定',
+    secMain: '基本', secShow: 'バイタル', secMeal: '食事（A/B、X＝キャンセル）', secMed: '服薬', secCare: 'ケア', secAct: 'アクティビティ', secBill: '請求', secBowel: '排泄',
+    transport: '送迎・訪問', transportPh: '送迎・訪問など',
+    lastBm: '最終排便', lastBmPh: '日付・時刻',
+    bmDays: '排便－日数', bmDaysLabel: '排便の日数',
+    bpLabel: 'BP / P / KT', bpTop: '上', bpBottom: '下',
+    meal: '食事', mealNone: 'meibo で未設定', mealX: 'X',
+    oyatsu: 'おやつ', oyatsuPh: 'おやつ',
+    medTaken: '服薬済み', rinyaku: '臨時薬', rinyakuPh: '抗生物質など',
+    oral: '口腔ケア', seiyo: '整容', bath: '入浴', shave: '髭剃り', nail: '爪切り',
+    act: 'アクティビティ 1–7', bill: '請求', electric: '電気', laundry: '洗濯', washPh: '洗濯',
+    by: { worker: '職員', moderator: 'モデレーター', admin: '管理者', super: 'Admin' },
+    revert: '元に戻す', openSettings: '設定', settingsView: '設定', backSheet: '← シートに戻る', design: 'デザイン', theme: 'テーマ', light: 'ライト', dark: 'ダーク', accent: 'メインカラー（ヘッダー）', accentNames: ['グリーン','ブルー','オレンジ','パープル','ピンク'], warmBg: '背景の色（暖色）', warmNames: ['暖かいオレンジ','コーラル','サンド','イエロー','ピーチ','テラコッタ'], bgImage: '背景画像', bgRemove: '削除', bgBig: '画像は2MB以下にしてください', notifTitle: '通知', notifNone: '通知はありません', snooze30: '30分延期', bpAbsent: '不在', bpAbsentLbl: '欠席（血圧は不要）', clock: '時刻', speed: '速度', peopleBtn: '利用者', secComments: 'その日のコメント', dayNotePh: '日中に何かあったらここに書いてください', digitTitle: '数字を1つ入力', actShort: ['体操','運動','台所','洗濯','レク','食器','リハビリ'],  breakfast: '朝食', lunch: '昼食', snack: '間食', dinner: '夕食', saveAsk: 'このデータを保存しますか？', edit: '変更', done: '完了', confirmEdit: '変更を入力しますか？', yes: 'はい', no: 'いいえ', save: '保存', sealed: '記録済み（変更は許可された人のみ）', logTitle: '変更ログ（管理者）', logNone: '記録はありません', logChange: (who,f,o,n,at)=>`${at} · ${who} · ${f}: ${o||'—'} → ${n||'—'}`, numErr: '0〜10の数字を入力してください', mealLbl: '食事 A/B（0〜10）',
+    locked: '🔒',
+    alertLocked: '変更できるのは入力者（5分以内）、モデレーター（当日中）、管理者（いつでも）です。',
+    settingsTitle: '設定（管理者）', settingsHint: '本体の切り替え：コメント、登録、承認、自動同期。ここはデモです。',
+    settingsItems: ['コメントを有効にする', '新規登録を許可', '新規アカウントは承認待ち', '外部データベースへの自動同期'],
+    rolesTitle: '役割とアカウント（Admin）', rolesHint: '役割の割り当て：職員、モデレーター、管理者、Admin。',
+    roleNames: ['職員', 'モデレーター', '管理者', 'Admin']
+  },
+  ru: {
+    title: 'MeiboCrm — демо',
+    role: 'Роль',
+    langLabel: 'Язык',
+    roles: { worker: 'Работник', moderator: 'Модератор', admin: 'Админ', super: 'Admin' },
+    roleInfo: { all: 'может править всё', worker: 'может заполнить пустые поля; свою запись исправить 5 минут', moderator: 'может править всё, без ограничения по времени' },
+    dayLine: (d, n) => `Сегодня: ${d} · отмечено: ${n}`,
+    kind: { day: 'приход (通い)', night: 'ночёвка (泊まり)', visit: 'дом (訪問)' },
+    allowedIn: 'разрешено в meibo',
+    medsNone: 'нет',
+    rinyakuOn: 'разовые',
+    notAllowed: 'не включено в meibo',
+    secMain: 'Основное', secShow: 'Показатели', secMeal: 'Питание (A/B, X = отмена)', secMed: 'Лекарства', secCare: 'Уход', secAct: 'Активность', secBill: 'Счета', secBowel: 'Стул',
+    transport: 'Транспорт и визиты на дом', transportPh: 'транспорт, визиты',
+    lastBm: 'Последняя дефекация', lastBmPh: 'дата, время',
+    bmDays: 'Количество опорожнений кишечника — число дней', bmDaysLabel: 'число дней',
+    bpLabel: 'АД / пульс / t°', bpTop: 'верх', bpBottom: 'низ',
+    meal: 'Питание', mealNone: 'не включено в meibo', mealX: 'X',
+    oyatsu: 'Перекус', oyatsuPh: 'перекус',
+    medTaken: 'Принято', rinyaku: 'Разовые лекарства', rinyakuPh: 'антибиотики и др.',
+    oral: 'Уход за полостью рта', seiyo: 'Гигиена', bath: 'Душ / ванна', shave: 'Бритьё', nail: 'Ногти',
+    act: 'Активность 1–7', bill: 'Счета', electric: 'электричество', laundry: 'стирка', washPh: 'стирка',
+    by: { worker: 'Работник', moderator: 'Модератор', admin: 'Админ', super: 'Admin' },
+    revert: 'Вернуть', openSettings: 'Настройки', settingsView: 'Настройки', backSheet: '← Назад к листу', design: 'Оформление', theme: 'Тема', light: 'Светлая', dark: 'Тёмная', accent: 'Основной цвет (шапка)', accentNames: ['Зелёный','Синий','Оранжевый','Фиолетовый','Розовый'], warmBg: 'Цвет фона (тёплые)', warmNames: ['Тёплый оранжевый','Коралловый','Песочный','Тёплый жёлтый','Персиковый','Терракотовый'], bgImage: 'Фоновая картинка', bgRemove: 'Убрать', bgBig: 'Картинка должна быть не больше 2 МБ', notifTitle: 'Оповещения', notifNone: 'Оповещений нет', snooze30: 'Отложить на 30 минут', bpAbsent: 'Отсутствует', bpAbsentLbl: 'отсутствует (АД не нужно)', clock: 'Время', speed: 'Скорость', peopleBtn: 'Люди', secComments: 'Комментарии за день', dayNotePh: 'если в течение дня что-то произошло, пишем сюда', digitTitle: 'Одна цифра', actShort: ['зарядка','гимнастика','кухня','стирка','отдых','посуда','реабилитация'],  breakfast: 'Завтрак', lunch: 'Обед', snack: 'Закуски', dinner: 'Ужин', saveAsk: 'Сохранить эти данные?', edit: 'Изменить', done: 'Готово', confirmEdit: 'Вы хотите внести изменения?', yes: 'Да', no: 'Нет', save: 'Сохранить', sealed: 'Записано (менять может только тот, кому разрешено)', logTitle: 'Журнал изменений (Админ)', logNone: 'Записей нет', logChange: (who,f,o,n,at)=>`${at} · ${who} · ${f}: ${o||'—'} → ${n||'—'}`, numErr: 'Введите число от 0 до 10', mealLbl: 'Питание A/B (0–10)',
+    locked: '🔒',
+    alertLocked: 'Менять может записавший (5 минут), модератор (в течение дня) или админ (в любое время).',
+    settingsTitle: 'Настройки (Админ)', settingsHint: 'Переключатели приложения: комментарии, регистрация, подтверждение, синхронизация. Здесь только демонстрация.',
+    settingsItems: ['Активировать комментарии', 'Разрешить регистрацию', 'Новые аккаунты ждут подтверждения', 'Автосинхронизация с внешней базой'],
+    rolesTitle: 'Роли и аккаунты (Admin)', rolesHint: 'Назначение ролей: Работник, Модератор, Админ, Admin.',
+    roleNames: ['Работник', 'Модератор', 'Админ', 'Admin']
+  }
+};
+// the language of the device, unless the user chooses another one in the top bar
+// язык устройства: русский, если устройство русское, иначе японский
+const DEVICE_LANG = ((navigator.language || '') + '').toLowerCase().startsWith('ru') ? 'ru' : 'ja';

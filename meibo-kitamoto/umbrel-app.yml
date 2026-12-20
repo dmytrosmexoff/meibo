@@ -2,7 +2,7 @@ manifestVersion: 1
 id: meibo-kitamoto
 category: productivity
 name: 北本庄　名簿
-version: "1.9.30"
+version: "1.9.33"
 tagline: 日次の利用者名簿を作成して印刷
 description: >-
   利用者名簿（A3）を毎日作成し、PDFで保存できるアプリです。
