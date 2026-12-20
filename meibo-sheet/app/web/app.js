@@ -107,7 +107,7 @@ async function flush(){pend=false;if(busy){dirty=true;return}busy=true;
  }catch(e){if(online){online=false;ui()}}
  finally{busy=false;cacheSave();if(dirty){dirty=false;flush()}}}
 async function conflict(){msg='他の端末で更新されました。最新の状態を読み込みました。';await reload()}
-function poll(){if(busy||dirty||pend)return;if(!online){boot();return}if(!ME)return;if(Date.now()-lastTick>120000){lastTick=Date.now();jp('sync_tick',{}).catch(()=>{})}if(ME.role==='admin')admRefresh();const np=document.querySelector('[data-new="1"]');if(np&&np.value)return;if(unsynced()){flush();return}const a=document.activeElement;if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;reload()}
+function poll(){if(busy||dirty||pend)return;if(!online){boot();return}if(!ME)return;if(Date.now()-lastTick>120000){lastTick=Date.now();jp('sync_tick',{}).catch(()=>{})}if(ME.role==='admin'||ME.role==='manager')admRefresh();const np=document.querySelector('[data-new="1"]');if(np&&np.value)return;if(unsynced()){flush();return}const a=document.activeElement;if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;reload()}
 async function doPrint(){ensure();clearTimeout(timer);await flush();if(busy)await new Promise(r=>setTimeout(r,800));render();msg='';ui();printed=false;document.title=fname();try{window.print()}catch(e){}setTimeout(()=>{if(!printed)saveSheet();document.title='利用者名簿'},1200)}
 /* ---- print queue: up to 15 finished days, saved together as one PDF ---- */
 let Q=[];try{Q=JSON.parse(localStorage.getItem('meibo_q')||'[]')}catch(e){}
@@ -174,7 +174,7 @@ const CK='meibo_cache';
 function cacheSave(){if(!ME)return;try{localStorage.setItem(CK,JSON.stringify({DB:DB,snap:snap,me:ME}))}catch(e){}}
 function cacheInit(){try{const c=JSON.parse(localStorage.getItem(CK)||'null');if(c&&c.DB&&c.DB.people){DB=c.DB;DB.staff=(DB.staff||[]).map(normStaff);if(!DB.log)DB.log=[];snap=c.snap||{};return c.me||null}}catch(e){}return null}
 function wipeMem(){DB={people:[],days:{},staff:[],counter:0,log:[]};snap={}}
-function showBtns(){$('#cmb').style.display=(ME&&(!FLAGS||FLAGS.comments))?'block':'none';$('#admb2').style.display=ME&&ME.role==='admin'?'block':'none'}
+function showBtns(){$('#cmb').style.display=(ME&&(!FLAGS||FLAGS.comments))?'block':'none';$('#admb2').style.display=ME&&(ME.role==='admin'||ME.role==='manager')?'block':'none'}
 async function boot(){
  const cm=ME?null:cacheInit();
  let r=null;try{r=await fetch('api.php?a=me',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})}catch(e){}
@@ -183,9 +183,9 @@ async function boot(){
  if(!r||!r.ok){online=false;if(cm&&!ME)ME=cm;$('#auth').style.display='none';showBtns();ui();render();return}
  let j;try{j=await r.json()}catch(e){online=false;ui();render();return}
  ME=j.user;LANG=(ME&&ME.lang)||'ja';online=true;$('#auth').style.display='none';try{FLAGS=(await (await fetch('api.php?a=flags',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).json()).flags}catch(e){}showBtns();
- if(PAGE==='admin'){if(ME.role!=='admin'){location.href='index.html';return}await reload();await admOpen('s');return}
+ if(PAGE==='admin'){if(ME.role!=='admin'&&ME.role!=='manager'){location.href='index.html';return}await reload();await admOpen('s');return}
  if(unsynced())await flush();else await reload();
- cacheSave();if(ME.role==='admin')admRefresh()}
+ cacheSave();if(ME.role==='admin'||ME.role==='manager')admRefresh()}
 async function logout(){try{if(online&&ME&&unsynced())await flush()}catch(e){}
  const keep=unsynced();try{await jp('logout',{})}catch(e){}
  if(!keep){try{localStorage.removeItem(CK)}catch(e){}}else{try{const c=JSON.parse(localStorage.getItem(CK)||'null');if(c){c.me=null;localStorage.setItem(CK,JSON.stringify(c))}}catch(e){}}
@@ -259,10 +259,10 @@ function admPeople(){const L=[...DB.people].sort(byOrd);
  L.forEach((p,i)=>{const s=S(p,today_());h+=`<tr><td><input type="text" size="3" data-apos="${p.id}" value="${i+1}"></td><td><button data-aup="${p.id}">↑</button><button data-adn="${p.id}">↓</button></td><td>${esc(s.name)}</td><td>${s.kind==='visit'?'訪問':'通い/泊まり'}</td><td>${vis(p,today_())?'в списке':'отсутствует'}</td><td><button data-aed="${p.id}">${ADM.pedit===String(p.id)?'Свернуть':'Настройки'}</button></td></tr>`;
   if(ADM.pedit===String(p.id))h+=`<tr><td colspan="6">${admForm(p)}</td></tr>`});
  return h+'</table>'}
-function admDraw(){const t=ADM.tab,ar=(id,op,l)=>`<button data-adm="${op}" data-id="${id}">${ADM.arm===id+':'+op?'Точно?':l}</button>`,tb=(k,l)=>`<button data-tab="${k}" ${t===k?'class="p"':''}>${l}</button>`;
+function admDraw(){const t=ADM.tab,ar=(id,op,l)=>`<button data-adm="${op}" data-id="${id}">${ADM.arm===id+':'+op?'Точно?':l}</button>`,tb=(k,l)=>(ME&&ME.role==='manager'&&!['s','p','w','x'].includes(k))?'':`<button data-tab="${k}" ${t===k?'class="p"':''}>${l}</button>`;
  let h=`<a href="index.html" style="float:right">← К листу</a><h3>Администратор</h3><div class="row">${tb('s','Статистика')}${tb('p','Люди')}${tb('w','Работники')}${tb('x','Посещение')}${tb('z','Настройки')}${tb('u','Аккаунты'+(ADM.pending?' (ждут: '+ADM.pending+')':''))}${tb('c','Комментарии ('+ADM.comments.length+')')}${tb('d','База данных')}</div>`;
  if(t==='s')h+=statsHTML();else if(t==='p')h+=admPeople();else if(t==='w')h+=admStaff();else if(t==='x')h+=admSched();else if(t==='z')h+=admSettingsHTML();
- else if(t==='u')h+='<table class="sx"><tr><th>Пользователь</th><th>Роль</th><th>Статус</th><th></th></tr>'+ADM.users.map(u=>`<tr><td>${esc(u.username)}</td><td>${u.role==='admin'?'администратор':'пользователь'}</td><td><select data-ulang="${u.id}"><option value="ja" ${u.lang!=='ru'?'selected':''}>日本語</option><option value="ru" ${u.lang==='ru'?'selected':''}>Русский</option></select></td><td>${{pending:'ждёт подтверждения',active:'активен',blocked:'остановлен'}[u.status]||esc(u.status)}</td><td>${u.role==='admin'?'':`${u.status!=='active'?ar(u.id,'approve','Подтвердить'):''} ${u.status==='active'?ar(u.id,'block','Остановить'):''} ${ar(u.id,'delete','Удалить')}`}</td></tr>`).join('')+'</table>';
+ else if(t==='u')h+='<table class="sx"><tr><th>Пользователь</th><th>Роль</th><th>Статус</th><th></th></tr>'+ADM.users.map(u=>`<tr><td>${esc(u.username)}</td><td>${u.role==='admin'?'Суперадмин':u.role==='manager'?'Админ':'пользователь'}${(ME&&ME.role==='admin'&&u.role!=='admin')?` <button data-role-set="${u.role==='manager'?'user':'manager'}" data-uid="${u.id}">${u.role==='manager'?'Снять админа':'Сделать админом'}</button>`:''}</td><td><select data-ulang="${u.id}"><option value="ja" ${u.lang!=='ru'?'selected':''}>日本語</option><option value="ru" ${u.lang==='ru'?'selected':''}>Русский</option></select></td><td>${{pending:'ждёт подтверждения',active:'активен',blocked:'остановлен'}[u.status]||esc(u.status)}</td><td>${u.role==='admin'?'':`${u.status!=='active'?ar(u.id,'approve','Подтвердить'):''} ${u.status==='active'?ar(u.id,'block','Остановить'):''} ${ar(u.id,'delete','Удалить')}`}</td></tr>`).join('')+'</table>';
  else if(t==='c')h+=ADM.comments.length?ADM.comments.map(c=>`<div class="hi"><b>${esc(c.username)}</b> <span class="mut">${esc(c.created_at)}</span> ${ar(c.id,'cdel','Удалить')}<pre style="white-space:pre-wrap;margin:4px 0">${esc(c.body)}</pre></div>`).join(''):'<div class="mut">Комментариев нет</div>';
  else h+=dbTab();
  $('#admw').innerHTML='<div class="win">'+h+'</div>'}
@@ -418,6 +418,7 @@ $('#admw').addEventListener('click',async e=>{const t=e.target;
  if(t.id==='b2off'){if(ADM.arm!=='b2off'){ADM.arm='b2off';t.textContent='Точно отключить?';return}ADM.arm='';try{await jp('db2_remove',{})}catch(e){}await admLoadDb();admDraw();return}
  if(t.dataset&&t.dataset.tab){ADM.tab=t.dataset.tab;ADM.arm='';if(ADM.tab==='d'){ADM.db=null;admDraw();await admLoadDb()}admDraw();return}
  if(t.dataset&&t.dataset.tab==='z'){ADM.tab='z';admDraw();try{ADM.flags=(await jp('settings_get',{})).flags}catch(e){}admDraw();return}
+ if(t.dataset&&t.dataset.roleSet){await jp('user_set',{id:+t.dataset.uid,op:'role',role:t.dataset.roleSet});await admRefresh();admDraw();return}
  if(t.id==='tokGen'){if(!confirm('Сгенерировать новый токен? Старый перестанет работать.'))return;const r=await jp('token_gen',{});ADM.tok=r.token;admDraw();return}
  if(t.id==='tokCopy'){const el=$('#tokShow');if(el){el.select();try{await navigator.clipboard.writeText(el.value)}catch(x){document.execCommand('copy')}}return}
  if(t.id==='mSave'){saveMonth();admSchMsg='сохранено на '+MGM;admDraw();return}

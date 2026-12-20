@@ -6,7 +6,15 @@ header('Cache-Control: no-store');
 
 function out($a, $code = 200) {
     http_response_code($code);
-    echo json_encode($a, JSON_UNESCAPED_UNICODE);
+    $json = json_encode($a, JSON_UNESCAPED_UNICODE);
+    // the Админ must not see the Суперадмин: the name is shown as 'Администратор' and the role as an ordinary user
+    if (!empty($GLOBALS['SCRUB_NAMES'])) {
+        $names = [];
+        foreach ($GLOBALS['SCRUB_NAMES'] as $n) { $names[] = substr(json_encode((string)$n, JSON_UNESCAPED_UNICODE), 1, -1); }
+        $json = str_replace($names, 'Администратор', $json);
+        $json = str_replace('"role":"admin"', '"role":"user"', $json);
+    }
+    echo $json;
     exit;
 }
 
@@ -111,7 +119,9 @@ try {
     // ---------- everything below needs an approved, logged-in user ----------
     $user = current_user($db);
     if ($user === null) { out(['error' => 'auth'], 401); }
-    $isAdmin = ($user['role'] === 'admin');
+    $isSuper = ($user['role'] === 'admin');                       // Суперадмин: полный доступ
+    $isAdmin = in_array($user['role'], ['admin', 'manager'], true); // Админ: статистика, люди, работники, посещение
+    if ($user['role'] === 'manager') { $GLOBALS['SCRUB_NAMES'] = array_column($db->query("SELECT username FROM users WHERE role = 'admin'")->fetchAll(), 'username'); }
 
     if ($a === 'flags') out(['ok' => true, 'flags' => flags_all($db)]);
     if ($a === 'me') {
@@ -250,15 +260,19 @@ try {
         out(['ok' => true]);
 
     case 'users_list':
-        if (!$isAdmin) { out(['error' => 'forbidden'], 403); }
+        if (!$isSuper) { out(['error' => 'forbidden'], 403); }
         $list = [];
         foreach ($db->query('SELECT id, username, role, status, lang, created_at, last_login FROM users ORDER BY id') as $r) { $list[] = $r; }
         out(['users' => $list]);
 
     case 'user_set':
-        if (!$isAdmin) { out(['error' => 'forbidden'], 403); }
+        if (!$isSuper) { out(['error' => 'forbidden'], 403); }
         $id = (int)(isset($in['id']) ? $in['id'] : 0);
         $op = (string)(isset($in['op']) ? $in['op'] : '');
+        if (($in['op'] ?? '') === 'role' && in_array(($in['role'] ?? ''), ['manager','user'], true)) {
+            $db->prepare("UPDATE users SET role = ? WHERE id = ? AND role <> 'admin'")->execute([$in['role'], $id]);
+            out(['ok' => true]);
+        }
         if ($op === 'approve') {
             $db->prepare("UPDATE users SET status = 'active', fails = 0, upd = ? WHERE id = ?")->execute([now_ms(), $id]);
         } elseif ($op === 'block') {
@@ -278,13 +292,13 @@ try {
         out(['ok' => true]);
 
     case 'comments_list':
-        if (!$isAdmin) { out(['error' => 'forbidden'], 403); }
+        if (!$isSuper) { out(['error' => 'forbidden'], 403); }
         $c = [];
         foreach ($db->query('SELECT id, username, body, created_at FROM feedback ORDER BY id DESC LIMIT 500') as $r) { $c[] = $r; }
         out(['comments' => $c]);
 
     case 'comment_delete':
-        if (!$isAdmin) { out(['error' => 'forbidden'], 403); }
+        if (!$isSuper) { out(['error' => 'forbidden'], 403); }
         $fid = (int)(isset($in['id']) ? $in['id'] : 0);
         $st = $db->prepare('SELECT username, body, created_at FROM feedback WHERE id = ?');
         $st->execute([$fid]);
@@ -294,7 +308,7 @@ try {
         out(['ok' => true]);
 
     case 'db_info':
-        if (!$isAdmin) { out(['error' => 'forbidden'], 403); }
+        if (!$isSuper) { out(['error' => 'forbidden'], 403); }
         $s = settings_get($db);
         $info = ['a' => db_stats($db), 'b' => ['enabled' => !empty($s['b_enabled'])]];
         $info['a']['host'] = (string)cfg('db_host', 'DB_HOST', 'localhost');
@@ -318,7 +332,7 @@ try {
         out($info);
 
     case 'db2_test':
-        if (!$isAdmin) { out(['error' => 'forbidden'], 403); }
+        if (!$isSuper) { out(['error' => 'forbidden'], 403); }
         $f = [];
         $err = check_b_fields($in, $f);
         if ($err !== null) { out(['ok' => false, 'msg' => $err]); }
@@ -328,7 +342,7 @@ try {
         out(['ok' => true, 'msg' => 'Подключение успешно. MySQL ' . $inf['version'] . '. ' . ($inf['db_exists'] ? 'База «' . $f['name'] . '» найдена.' : 'База «' . $f['name'] . '» ещё не создана: она будет создана при подключении.')]);
 
     case 'db2_save':
-        if (!$isAdmin) { out(['error' => 'forbidden'], 403); }
+        if (!$isSuper) { out(['error' => 'forbidden'], 403); }
         $f = [];
         $err = check_b_fields($in, $f);
         if ($err !== null) { out(['ok' => false, 'msg' => $err]); }
@@ -353,7 +367,7 @@ try {
         out(['ok' => true, 'copied' => array_sum($counts), 'msg' => 'Данные внешней базы скопированы во внутреннюю. Внутренняя — основная, внешняя — резервная.']);
 
     case 'db2_remove':
-        if (!$isAdmin) { out(['error' => 'forbidden'], 403); }
+        if (!$isSuper) { out(['error' => 'forbidden'], 403); }
         foreach (['b_host', 'b_port', 'b_name', 'b_user', 'b_pass', 'last_sync_report', 'last_error'] as $k) {
             $db->prepare('DELETE FROM settings WHERE k = ?')->execute([$k]);
         }
@@ -361,7 +375,7 @@ try {
         out(['ok' => true]);
 
     case 'db_sync':
-        if (!$isAdmin) { out(['error' => 'forbidden'], 403); }
+        if (!$isSuper) { out(['error' => 'forbidden'], 403); }
         out(sync_try($db, true, true));
 
     case 'sync_tick':
@@ -369,7 +383,7 @@ try {
         out(['ran' => !empty($res['ran'])]);
 
     case 'db_copy':
-        if (!$isAdmin) { out(['error' => 'forbidden'], 403); }
+        if (!$isSuper) { out(['error' => 'forbidden'], 403); }
         $dir = (string)(isset($in['dir']) ? $in['dir'] : '');
         if ($dir !== 'a2b' && $dir !== 'b2a') { out(['ok' => false, 'msg' => 'Неизвестное направление.'], 400); }
         $s = settings_get($db);
@@ -385,6 +399,7 @@ try {
         out(['ok' => true, 'msg' => 'Готово: скопировано строк — ' . $total . '. ' . ($dir === 'a2b' ? 'Встроенная → подключённая.' : 'Подключённая → встроенная.')]);
 
     case 'set_seq':
+        if (!$isSuper) { out(['error' => 'forbidden'], 403); }
         $d = (string)(isset($in['d']) ? $in['d'] : '');
         $n = (int)(isset($in['n']) ? $in['n'] : 0);
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) || $n < 1 || $n > 4) { out(['ok' => false, 'msg' => 'bad'], 400); }
@@ -434,21 +449,21 @@ try {
         exit;
 
     case 'token_get':
-        if (!$isAdmin) { out(['error' => 'forbidden'], 403); }
+        if (!$isSuper) { out(['error' => 'forbidden'], 403); }
         require_once __DIR__ . '/token.php';
         out(['ok' => true, 'token' => read_token_value($db)]);
     case 'token_gen':
-        if (!$isAdmin) { out(['error' => 'forbidden'], 403); }
+        if (!$isSuper) { out(['error' => 'forbidden'], 403); }
         $tok = bin2hex(random_bytes(24));
         $db->exec("CREATE TABLE IF NOT EXISTS admin_settings (k VARCHAR(32) NOT NULL PRIMARY KEY, v VARCHAR(255) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         $db->prepare('REPLACE INTO admin_settings (k, v) VALUES (?, ?)')->execute(['read_token', $tok]);
         out(['ok' => true, 'token' => $tok]);
 
     case 'settings_get':
-        if (!$isAdmin) { out(['error' => 'forbidden'], 403); }
+        if (!$isSuper) { out(['error' => 'forbidden'], 403); }
         out(['ok' => true, 'flags' => flags_all($db)]);
     case 'settings_save':
-        if (!$isAdmin) { out(['error' => 'forbidden'], 403); }
+        if (!$isSuper) { out(['error' => 'forbidden'], 403); }
         $fk = (string)($in['flag'] ?? '');
         if (!in_array($fk, ['comments', 'register', 'approve', 'sync'], true)) out(['ok' => false], 400);
         settings_put($db, 'f_' . $fk, ((string)($in['value'] ?? '0')) === '1' ? '1' : '0');

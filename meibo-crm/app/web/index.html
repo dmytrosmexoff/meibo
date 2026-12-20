@@ -2,38 +2,56 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>meibo-crm</title>
-<link rel="stylesheet" href="style.css">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MeiboCrm — デモ</title>
+<link rel="stylesheet" href="crm-demo.css">
 </head>
 <body>
-<header><b>meibo-crm</b><span id="who"></span></header>
-<main>
-  <div class="card" id="auth" style="display:none">
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <input id="au" autocomplete="username">
-      <input id="ap" type="password" autocomplete="current-password">
-      <button class="p" id="ago"></button>
-      <button id="asw"></button>
-    </div>
-    <p class="hint" id="ahint"></p>
-    <div class="err" id="aerr"></div>
-  </div>
-  <div id="app" style="display:none">
-    <div class="card"><div class="hint" id="dayline"></div><div class="people" id="people"></div>
-      <div style="margin-top:10px"><button id="prt"></button> <span class="hint" id="prthint"></span> <button id="setb" style="display:none"></button></div></div>
-    <div class="card" id="setcard" style="display:none">
-      <div class="hint" id="settitle"></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-        <input id="surl" placeholder="http://192.168.1.10:1475" style="width:270px">
-        <input id="stok" type="password" autocomplete="off" style="width:270px">
-      </div>
-      <div style="display:flex;gap:8px;margin-top:8px"><button class="p" id="ssave"></button><button id="stest"></button></div>
-      <div id="sres" style="margin-top:8px;font-size:14px"></div>
-    </div>
-    <div class="card" id="formcard"></div>
-  </div>
+<header class="top">
+  <b id="title">MeiboCrm — デモ</b>
+  <label><span id="roleLabel">役割</span>:
+    <select id="role">
+      <option value="worker">職員</option>
+      <option value="moderator">モデレーター</option>
+      <option value="admin">管理者</option>
+      <option value="super">Admin</option>
+    </select>
+  </label>
+  <label><span id="langLabel">言語</span>:
+    <select id="lang">
+      <option value="ja">日本語</option>
+      <option value="ru">Русский</option>
+    </select>
+  </label>
+  <span id="roleInfo" class="hint"></span>
+  <label><span id="clockLabel">時刻</span> <input type="time" id="clock"></label>
+  <label><span id="speedLabel">速度</span> <select id="speed"><option value="1">×1</option><option value="10">×10</option><option value="60">×60</option></select></label>
+  <button id="setBtn" class="top-btn" type="button"></button>
+  <button id="menuBtn" class="menu-btn" type="button">利用者</button>
+</header>
+<main class="layout">
+  <div id="overlay" class="overlay"></div>
+  <aside class="people card" id="drawer">
+    <div class="hint" id="dayline"></div>
+    <div id="list"></div>
+  </aside>
+  <section class="card" id="panel"></section>
 </main>
-<script src="app.js"></script>
+<div id="ask" class="modal" hidden>
+  <div class="modal-box">
+    <p id="askText"></p>
+    <div class="row"><button id="askYes" class="p" type="button"></button> <button id="askNo" type="button"></button></div>
+  </div>
+</div>
+<div id="digit" class="modal" hidden>
+  <div class="modal-box">
+    <p id="digitTitle"></p>
+    <input id="digitIn" type="text" inputmode="numeric" maxlength="1" class="digit-in">
+    <div class="row"><button id="digitOk" class="p" type="button">OK</button> <button id="digitCancel" type="button">✕</button></div>
+  </div>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="crm-demo-i18n.js"></script>
+<script src="crm-demo.js"></script>
 </body>
 </html>

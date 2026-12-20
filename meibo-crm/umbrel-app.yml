@@ -2,11 +2,11 @@ manifestVersion: 1
 id: meibo-crm
 category: productivity
 name: meibo-crm
-version: "0.7.1"
+version: "0.8.0"
 tagline: Работники заполняют записи дня
 description: >-
-  Вход работников, их записи за сегодняшний день, печать полного листа в дизайне meibo.
-  Данные дня читаются из meibo (только чтение).
+  Новый интерфейс работников. Пока на демо-данных; вход, сохранение и печать подключаются отдельно.
+
 developer: Local
 website: ""
 dependencies: []
