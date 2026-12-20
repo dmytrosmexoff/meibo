@@ -110,24 +110,75 @@ function i18nText(s) {
   }
   return null;
 }
+
+// the admin page is written in Russian: for Japanese users its texts are shown in Japanese
+const I18N_RU_JA = {
+ "Статистика": "統計",
+ "Люди": "利用者",
+ "Работники": "職員",
+ "Посещение": "訪問",
+ "Настройки": "設定",
+ "Аккаунты": "アカウント",
+ "База данных": "データベース",
+ "Комментарии": "コメント",
+ "Администратор": "管理者",
+ "Суперадмин": "スーパー管理者",
+ "Админ": "管理者",
+ "пользователь": "ユーザー",
+ "Сохранить": "保存",
+ "Удалить": "削除",
+ "Добавить": "追加",
+ "Отмена": "キャンセル",
+ "Изменить": "変更",
+ "Вернуть": "元に戻す",
+ "Закрыть": "閉じる",
+ "Копировать": "コピー",
+ "Очистить": "クリア",
+ "Готово": "完了",
+ "Подтвердить": "承認",
+ "Подтвердить аккаунт": "アカウントを承認",
+ "Сохранить на текущий месяц": "今月を保存",
+ "Копировать предыдущий месяц": "前月をコピー",
+ "Заполнить Пн–Пт ○": "月〜金を○で埋める",
+ "Недельное расписание": "週間スケジュール",
+ "Имя работника": "職員名",
+ "Буква (обязательно)": "記号（必須）",
+ "Буква смены": "勤務記号",
+ "Укажите имя и букву": "名前と記号を入力してください",
+ "Не больше 25 работников": "職員は25名までです",
+ "Токен для MeiboCrm": "MeiboCrm 用トークン",
+ "Сгенерировать новый": "新しく生成",
+ "Проверить подключение": "接続テスト",
+ "Настройки (Админ)": "設定（管理者）",
+ "Переключатели действуют сразу после изменения.": "切り替えはすぐに反映されます。",
+ "Активировать комментарии": "コメントを有効にする",
+ "Разрешить регистрацию": "新規登録を許可",
+ "Новые аккаунты ждут подтверждения": "新規アカウントは承認待ち",
+ "Автосинхронизация с внешней базой": "外部データベースへの自動同期",
+ "Стоп": "停止",
+ "Статус": "状態",
+ "Имя": "名前",
+ "Роль": "役割",
+ "Язык": "言語",
+ "Дата": "日付",
+ "Время": "時刻",
+ "Такой работник уже есть": "同じ職員が既にいます"
+};
 // translates the visible text of the page (not the sheet, not the printed forms)
 function i18nApply(root) {
-  if (LANG !== 'ru' || !root) return;
+  const isAdmin = ((typeof location !== 'undefined' && location.pathname) || '').endsWith('admin.html');
+  const dict = isAdmin ? (LANG === 'ja' ? I18N_RU_JA : null) : (LANG === 'ru' ? I18N_RU : null);
+  if (!dict || !root) return;
+  const look = s => { const k = s.trim(); if (!k) return null; if (Object.prototype.hasOwnProperty.call(dict, k)) return s.replace(k, dict[k]);
+    if (!isAdmin) for (const [rx, rep] of I18N_RX) { if (rx.test(k)) return s.replace(k, k.replace(rx, rep)); } return null; };
   const skip = el => el.nodeType === 1 && (el.id === 'sheet' || el.id === 'qprint' ||
     el.classList.contains('fpage') || el.classList.contains('qpage'));
   const walk = node => {
     if (skip(node)) return;
     for (const c of [...node.childNodes]) {
-      if (c.nodeType === 3) {
-        const r = i18nText(c.nodeValue);
-        if (r !== null) c.nodeValue = r;
-      } else if (c.nodeType === 1 && !skip(c)) {
-        for (const a of ['placeholder', 'title']) {
-          if (c.hasAttribute(a)) {
-            const r = i18nText(c.getAttribute(a));
-            if (r !== null) c.setAttribute(a, r);
-          }
-        }
+      if (c.nodeType === 3) { const r = look(c.nodeValue); if (r !== null) c.nodeValue = r; }
+      else if (c.nodeType === 1 && !skip(c)) {
+        for (const a of ['placeholder', 'title']) { if (c.hasAttribute(a)) { const r = look(c.getAttribute(a)); if (r !== null) c.setAttribute(a, r); } }
         walk(c);
       }
     }
