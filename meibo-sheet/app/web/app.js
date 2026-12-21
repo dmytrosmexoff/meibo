@@ -444,3 +444,11 @@ const _ui0=ui;ui=function(){_ui0();i18nApply(document.body)};
 const _admDraw0=admDraw;admDraw=function(){_admDraw0();i18nApply(document.body)};
 const _showAuth0=showAuth;showAuth=function(){_showAuth0();i18nApply(document.body)};
 addEventListener('resize',fit);ui();render();boot();setInterval(poll,20000);
+
+// the two old queue buttons (water and excretion) are removed from the page, whatever the translation
+(function removeOldQueueButtons(){
+  const OLD = /^(水分追加|排泄追加|Добавить: вода|Добавить: выделения)$/;
+  const sweep = () => document.querySelectorAll('button').forEach(b => { if (OLD.test(b.textContent.trim())) b.remove(); });
+  sweep();
+  new MutationObserver(sweep).observe(document.body, { childList:true, subtree:true });
+})();
